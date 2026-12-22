@@ -40,15 +40,16 @@ They hop, look around, preen, stretch, peck, shake their feathers, wipe their bi
 
 - A Mac with Apple silicon
 - macOS 14 or later (developed and tested on macOS 27 with an M2 Pro; older versions are untested)
-- The Xcode Command Line Tools to build it (`xcode-select --install`); Xcode itself is not needed
 
-## Build and install
+## Install
+
+Run this in Terminal:
 
 ```sh
-git clone https://github.com/guanting112/buncho-garden-screensaver.git
-cd buncho-garden-screensaver
-./build.sh
-open build/BunchoGarden.saver
+cd "$(mktemp -d)"
+curl -fLO https://github.com/guanting112/buncho-garden-screensaver/releases/latest/download/BunchoGarden.saver.zip
+ditto -x -k BunchoGarden.saver.zip .
+open BunchoGarden.saver
 ```
 
 System Settings opens and asks for whom to install the screen saver. Then select it:
@@ -60,17 +61,28 @@ It is listed as **Buncho Garden**.
 
 The **Options…** button lets you choose between 60 fps and 30 fps. At 30 fps the GPU has about half as much to do.
 
-Quit System Settings before you install a newer build, otherwise macOS may keep using the old one. If it still does, log out and back in.
+Quit System Settings before you install a newer version, otherwise macOS may keep using the old one. If it still does, log out and back in.
 
 To uninstall, delete `~/Library/Screen Savers/BunchoGarden.saver`.
 
-### Try it without installing
+### Download with a browser
 
-The build also creates a preview app that plays the screen saver in a window:
+The same file is on the [releases page](https://github.com/guanting112/buncho-garden-screensaver/releases/latest). It is signed ad hoc and not notarized by Apple, so macOS blocks a copy that a browser downloaded until you click **Open Anyway** under System Settings → Privacy & Security. The commands above avoid this step, because `curl` does not mark files as downloaded from the internet.
+
+### Build it yourself
+
+You need the Xcode Command Line Tools (`xcode-select --install`); Xcode itself is not necessary.
 
 ```sh
-open "build/Buncho Garden Preview.app"
+git clone https://github.com/guanting112/buncho-garden-screensaver.git
+cd buncho-garden-screensaver
+./build.sh
+open build/BunchoGarden.saver
 ```
+
+### Try it without installing
+
+A preview app plays the screen saver in a window. `./build.sh` creates it as `build/Buncho Garden Preview.app`, and the releases page has it as `BunchoGardenPreview.app.zip`.
 
 | Key | Action |
 |---|---|
@@ -84,7 +96,6 @@ open "build/Buncho Garden Preview.app"
 
 - The first start after installing can stay black for a few seconds while macOS checks the new bundle.
 - Since macOS 26, some third-party screen savers have been reported to stay black on a second display.
-- The bundle is signed ad hoc and not notarized. Your own build installs normally, but macOS blocks a copy that was downloaded or sent from another Mac until you allow it under System Settings → Privacy & Security.
 
 ## How it works
 
@@ -121,7 +132,7 @@ Measured on an M2 Pro with a 16-core GPU:
 ./build/hosttest build/BunchoGarden.saver --size 960x540 --cycles 4 --pile
 ```
 
-GitHub Actions builds every change to `main` and attaches the screen saver and the preview app to the run (see `.github/workflows/build.yml`).
+GitHub Actions builds every change of the code on `main` and attaches the screen saver and the preview app to the run (see `.github/workflows/build.yml`). A tag such as `v1.0` also publishes them as a release; it has to match the version in `Support/*.plist`.
 
 The finished gardens are in `Assets/`. They only have to be rendered again after changing a scene, which takes 10 to 20 minutes per garden on an M2 Pro:
 
