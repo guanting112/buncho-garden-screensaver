@@ -20,6 +20,8 @@ I like Java Sparrows, but my family and friends don't think I should keep pets, 
 |---|---|
 | ![The birds on the rim of the stone water basin](docs/water.jpg) | ![Close-up of the four birds huddled together on the basin](docs/closeup.jpg) |
 
+![Twelve seconds of the screen saver: the birds preen, peck, sing, hop and drink in the three gardens](docs/gardens.avif)
+
 ## The gardens
 
 Three gardens take turns, about a minute and a half each.
