@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key><string>zh_TW</string>
-	<key>CFBundleDisplayName</key><string>文鳥庭園</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleDisplayName</key><string>Buncho Garden</string>
 	<key>CFBundleExecutable</key><string>BunchoGarden</string>
 	<key>CFBundleIdentifier</key><string>local.buncho-garden.saver</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>文鳥庭園</string>
+	<key>CFBundleName</key><string>Buncho Garden</string>
 	<key>CFBundlePackageType</key><string>BNDL</string>
 	<key>CFBundleShortVersionString</key><string>1.0</string>
 	<key>CFBundleVersion</key><string>1</string>

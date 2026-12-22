@@ -58,7 +58,7 @@ final class PreviewView: NSView {
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1440, height: 810),
             styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "文鳥庭園"
+        window.title = "Buncho Garden"
         window.collectionBehavior = [.fullScreenPrimary]
         window.contentView = PreviewView(frame: NSRect(x: 0, y: 0, width: 1440, height: 810), res: res)
         window.center()

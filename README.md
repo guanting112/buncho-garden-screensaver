@@ -50,7 +50,7 @@ System Settings opens and asks for whom to install the screen saver. Then select
 - **macOS 26 and later:** System Settings → Wallpaper → Screen Saver… → Other
 - **macOS 14 and 15:** System Settings → Screen Saver → Other
 
-It is listed under its Chinese name; the thumbnail shows the four birds.
+It is listed as **Buncho Garden**.
 
 Quit System Settings before you install a newer build, otherwise macOS may keep using the old one. If it still does, log out and back in.
 
@@ -61,7 +61,7 @@ To uninstall, delete `~/Library/Screen Savers/BunchoGarden.saver`.
 The build also creates a preview app that plays the screen saver in a window:
 
 ```sh
-open build/*.app
+open "build/Buncho Garden Preview.app"
 ```
 
 | Key | Action |

@@ -23,10 +23,10 @@ birdlab()  { swiftc $FLAGS -parse-as-library -module-name BirdLab $SHARED $BIRD 
 snapshot() { links; swiftc $FLAGS -parse-as-library -module-name Snapshot $SHARED $BIRD $RUNTIME Sources/Tools/snapshot.swift -o build/snapshot }
 hosttest() { swiftc $FLAGS -framework ScreenSaver -parse-as-library -module-name HostTest Sources/Shared/ImageX.swift Sources/Tools/hosttest.swift -o build/hosttest }
 preview() {
-  local A="build/文鳥庭園預覽.app/Contents"; rm -rf "build/文鳥庭園預覽.app"; mkdir -p "$A/MacOS"
+  local A="build/Buncho Garden Preview.app/Contents"; rm -rf "build/Buncho Garden Preview.app"; mkdir -p "$A/MacOS"
   swiftc $FLAGS -parse-as-library -module-name BunchoPreview $SHARED $BIRD $RUNTIME Sources/Tools/preview.swift -o "$A/MacOS/BunchoPreview"
   cp Support/Preview-Info.plist "$A/Info.plist"; resources "$A/Resources"
-  codesign --force --sign - "build/文鳥庭園預覽.app"
+  codesign --force --sign - "build/Buncho Garden Preview.app"
 }
 saver() {
   # objects are linked as a loadable bundle, which is what the screen saver host expects
