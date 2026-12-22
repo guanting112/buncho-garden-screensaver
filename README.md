@@ -9,10 +9,11 @@ A realistic macOS screen saver in which four Java sparrows wander around a Japan
 
 *Buncho* is the Japanese name of the Java sparrow, a small finch that is a popular pet in Japan and Taiwan.
 
-![Four Java sparrows on a stepping stone in the moss garden](docs/moss.jpg)
+![Buncho Garden, a macOS screen saver with four Java sparrows](docs/social-cover.jpg)
 
-| ![The birds on the raked gravel of the dry garden](docs/sand.jpg) | ![The birds on the rim of the stone water basin](docs/water.jpg) |
+| ![Four Java sparrows on a stepping stone in the moss garden](docs/moss.jpg) | ![The birds on the raked gravel of the dry garden](docs/sand.jpg) |
 |---|---|
+| ![The birds on the rim of the stone water basin](docs/water.jpg) | ![Close-up of the four birds huddled together on the basin](docs/closeup.jpg) |
 
 ## The gardens
 
