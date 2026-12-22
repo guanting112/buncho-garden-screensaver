@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# a newer push replaces a check that is still waiting
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-26 # Apple silicon
