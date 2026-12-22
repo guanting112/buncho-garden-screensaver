@@ -4,7 +4,7 @@ import simd
 /// Walkable ground reconstructed from the baked height map.
 final class Terrain {
     let nx: Int, nz: Int, step: Float, lo: F2
-    private var foot: [Float], raw: [Float], mat: [UInt8]
+    private var foot: [Float], raw: [Float]
     private(set) var walk: [Bool]
     /// Cells where a bird can be seen completely.
     private(set) var seen: [Bool]
@@ -69,7 +69,6 @@ final class Terrain {
         step = st
         lo = L
         raw = rw
-        mat = mt
         foot = ft
         walk = wk
         seen = sn
@@ -95,10 +94,6 @@ final class Terrain {
     func inView(_ p: F2) -> Bool {
         guard let (i, j, _) = cell(p) else { return false }
         return seen[j * nx + i]
-    }
-    func material(_ p: F2) -> UInt8 {
-        guard let (i, j, _) = cell(p) else { return 255 }
-        return mat[j * nx + i]
     }
     func randomSpot(_ g: inout RNG, near: F2? = nil, radius: Float = 0.3, tries: Int = 60) -> F2? {
         for _ in 0..<tries {

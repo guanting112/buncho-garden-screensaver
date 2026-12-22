@@ -31,8 +31,6 @@ struct SolvedBird {
 }
 
 enum BirdRig {
-    /// Average foot joint height above the ground in rest pose (cm).
-    static let footH = BirdShape.foot.y
     static let pivot = F3(0.15, 4.4, 0)
 
     static func headingMatrix(_ p: BirdPose) -> M4 {

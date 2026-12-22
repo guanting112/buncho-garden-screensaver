@@ -12,7 +12,6 @@ let PI: Float = .pi
 let TAU: Float = .pi * 2
 
 @inline(__always) func rad(_ d: Float) -> Float { d * .pi / 180 }
-@inline(__always) func deg(_ r: Float) -> Float { r * 180 / .pi }
 @inline(__always) func clampf(_ x: Float, _ a: Float, _ b: Float) -> Float { min(max(x, a), b) }
 @inline(__always) func sat(_ x: Float) -> Float { min(max(x, 0), 1) }
 @inline(__always) func mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
@@ -22,7 +21,6 @@ let TAU: Float = .pi * 2
     let t = sat((x - a) / (b - a))
     return t * t * (3 - 2 * t)
 }
-@inline(__always) func linstep(_ a: Float, _ b: Float, _ x: Float) -> Float { sat((x - a) / (b - a)) }
 /// Smooth minimum (polynomial); k is the blend radius.
 @inline(__always) func smin(_ a: Float, _ b: Float, _ k: Float) -> Float {
     let h = max(k - abs(a - b), 0) / k
@@ -59,11 +57,6 @@ extension M4 {
         let r = self * F4(p, 1)
         return F3(r.x, r.y, r.z)
     }
-    @inline(__always) func vector(_ p: F3) -> F3 {
-        let r = self * F4(p, 0)
-        return F3(r.x, r.y, r.z)
-    }
-    var pos: F3 { F3(columns.3.x, columns.3.y, columns.3.z) }
     var upper3: M3 {
         M3(
             F3(columns.0.x, columns.0.y, columns.0.z), F3(columns.1.x, columns.1.y, columns.1.z),
@@ -139,10 +132,6 @@ struct RNG {
     var v = x &* 747796405 &+ 2891336453
     v = ((v >> ((v >> 28) &+ 4)) ^ v) &* 277803737
     return (v >> 22) ^ v
-}
-@inline(__always) func hashf(_ x: Int, _ y: Int, _ z: Int = 0) -> Float {
-    let h = hash1(UInt32(truncatingIfNeeded: x) &+ hash1(UInt32(truncatingIfNeeded: y) &+ hash1(UInt32(truncatingIfNeeded: z))))
-    return Float(h >> 8) * (1.0 / 16777216.0)
 }
 
 /// Gradient noise, roughly in -1...1.

@@ -346,25 +346,6 @@ enum Props {
         m.recomputeNormals()
         return m
     }
-    static func grassTuft(_ g: inout RNG, blades: Int, len: Float, width: Float) -> MeshData {
-        let m = MeshData()
-        for _ in 0..<blades {
-            let az = g.f() * TAU, out = F3(cos(az), 0, sin(az)), side = F3(-sin(az), 0, cos(az)), L = len * g.r(0.55, 1.15),
-                w = width * g.r(0.7, 1.2)
-            var p = out * g.f() * len * 0.10, e = rad(g.r(62, 88)), last: (UInt32, UInt32)?
-            let dr = g.r(0.10, 0.30), N = 7
-            for s in 0...N {
-                let x = Float(s) / Float(N), hw = w * 0.5 * (1 - pow(x, 2.6)) + 0.00005, n = F3(0, 1, 0) * cos(e) - out * sin(e)
-                let a = m.add(p - side * hw, (n - side * 0.4).norm, F2(x, 0)),
-                    b = m.add(p + side * hw, (n + side * 0.4).norm, F2(x, 1))
-                if let l = last { m.quad(l.0, l.1, b, a) }
-                last = (a, b)
-                p += (out * cos(e) + F3(0, sin(e), 0)) * L / Float(N)
-                e -= dr * (0.4 + 1.2 * x)
-            }
-        }
-        return m
-    }
     static func fern(_ g: inout RNG, len: Float) -> MeshData {
         let m = MeshData(), N = 26
         var p = F3.zero, e = rad(g.r(48, 66)), pts: [F3] = [], dirs: [F3] = []
@@ -486,57 +467,6 @@ enum Props {
                 [
                     (0.055, 0.600, 0, 0), (0.060, 0.616, 0, 0), (0.040, 0.628, 0, 0), (0.044, 0.638, 0, 0), (0.060, 0.660, 0, 0),
                     (0.062, 0.680, 0, 0), (0.048, 0.704, 0, 0), (0.022, 0.722, 0, 0), (0.004, 0.738, 0, 0),
-                ], noise: 0.0015, seed: 8, sides: 48))
-        return m
-    }
-    /// Tall Kasuga lantern, about 1.75 m.
-    static func kasugaLantern() -> MeshData {
-        let m = MeshData()
-        m.append(
-            hexLoft(
-                [
-                    (0.02, -0.05, 1, 0), (0.30, -0.05, 1, 0), (0.30, 0.10, 1, 0), (0.27, 0.13, 1, 0), (0.24, 0.17, 0.5, 0),
-                    (0.17, 0.205, 0, 0), (0.02, 0.21, 0, 0),
-                ], seed: 1))
-        m.append(
-            hexLoft(
-                [
-                    (0.118, 0.20, 0, 0), (0.128, 0.215, 0, 0), (0.112, 0.235, 0, 0), (0.104, 0.27, 0, 0), (0.101, 0.50, 0, 0),
-                    (0.118, 0.515, 0, 0), (0.122, 0.54, 0, 0), (0.118, 0.565, 0, 0), (0.101, 0.58, 0, 0), (0.104, 0.82, 0, 0),
-                    (0.120, 0.86, 0, 0), (0.10, 0.88, 0, 0),
-                ], seed: 3, sides: 64))
-        m.append(
-            hexLoft(
-                [
-                    (0.02, 0.87, 0, 0), (0.13, 0.875, 0.2, 0), (0.20, 0.92, 0.8, 0), (0.235, 0.965, 1, 0), (0.235, 1.02, 1, 0),
-                    (0.20, 1.035, 1, 0), (0.02, 1.036, 1, 0),
-                ], seed: 2))
-        let fy0: Float = 1.03, fy1: Float = 1.27, R: Float = 0.150
-        for k in 0..<6 {
-            let a0 = Float(k) / 6 * TAU, a1 = Float(k + 1) / 6 * TAU, p0 = F3(cos(a0), 0, sin(a0)) * R,
-                p1 = F3(cos(a1), 0, sin(a1)) * R, mid = (p0 + p1) * 0.5, d = (p1 - p0).norm
-            let q = Quat(basis: d, F3(0, 1, 0), cross(d, F3(0, 1, 0)))
-            _ = box(F3(0.034, fy1 - fy0, 0.034), bevel: 0.005, into: m, at: p0 + F3(0, (fy0 + fy1) / 2, 0), rot: q)
-            _ = box(F3((p1 - p0).len, 0.045, 0.026), bevel: 0.005, into: m, at: mid + F3(0, fy0 + 0.022, 0), rot: q)
-            _ = box(F3((p1 - p0).len, 0.045, 0.026), bevel: 0.005, into: m, at: mid + F3(0, fy1 - 0.022, 0), rot: q)
-            if k % 3 != 0 {
-                _ = box(
-                    F3((p1 - p0).len, fy1 - fy0, 0.018), bevel: 0.002, into: m, at: mid * 0.97 + F3(0, (fy0 + fy1) / 2, 0), rot: q
-                )
-            }
-        }
-        m.append(
-            hexLoft(
-                [
-                    (0.02, 1.27, 1, 0), (0.20, 1.262, 1, 0), (0.300, 1.262, 1, 0.045), (0.325, 1.275, 1, 0.060),
-                    (0.325, 1.300, 1, 0.066), (0.295, 1.325, 1, 0.050), (0.215, 1.375, 1, 0.015), (0.130, 1.440, 1, 0),
-                    (0.075, 1.475, 0.6, 0), (0.02, 1.48, 0.4, 0),
-                ], seed: 5))
-        m.append(
-            hexLoft(
-                [
-                    (0.060, 1.47, 0, 0), (0.075, 1.495, 0, 0), (0.050, 1.515, 0, 0), (0.052, 1.525, 0, 0), (0.078, 1.560, 0, 0),
-                    (0.080, 1.590, 0, 0), (0.060, 1.625, 0, 0), (0.028, 1.655, 0, 0), (0.004, 1.685, 0, 0),
                 ], noise: 0.0015, seed: 8, sides: 48))
         return m
     }

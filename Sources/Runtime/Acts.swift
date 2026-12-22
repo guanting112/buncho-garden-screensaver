@@ -158,7 +158,7 @@ final class Travel: Act {
     let target: F2
     private let face: Float?, near: Float
     private weak var mate: Bird?
-    private var hop: Hop?, wait: Float = 0, hops = 0, planned = false
+    private var hop: Hop?, wait: Float = 0, hops = 0
     let brisk: Float
     /// `beside` is the bird next to which it may stand shoulder to shoulder.
     init(_ p: F2, face: Float? = nil, brisk: Float = 0.5, beside: Bird? = nil, near: Float = 0.016) {

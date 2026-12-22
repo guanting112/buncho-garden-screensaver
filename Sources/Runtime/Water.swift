@@ -102,7 +102,6 @@ final class Ripples {
     private var a: MTLTexture, b: MTLTexture
     let slope: MTLTexture
     private let pStep: MTLComputePipelineState, pSlope: MTLComputePipelineState
-    private var clear = true
     init(dev: MTLDevice, lib: MTLLibrary) throws {
         let n = WaterSystem.grid
         func t(_ f: MTLPixelFormat) -> MTLTexture {

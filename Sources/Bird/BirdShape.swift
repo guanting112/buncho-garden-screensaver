@@ -8,7 +8,6 @@ enum BirdShape {
         tailPivot = F3(-3.6, 3.30, 0)
     static let knee = F3(0.95, 3.85, 1.08), ankle = F3(-0.46, 1.93, 0.98), foot = F3(0.30, 0.155, 0.98)
     static let eye = F3(2.95, 9.00, 1.08), eyeR: Float = 0.335
-    static let bodyPitch: Float = rad(37)
     static let beakBase = F3(3.62, 8.78, 0)
     // Wing plane: origin at the shoulder, x' forward along the body
     static let wingPitch: Float = rad(35), shoulder = F3(1.15, 6.95, 1.35)
@@ -104,7 +103,6 @@ enum BirdShape {
 struct BirdVertex {
     var px: Float, py: Float, pz: Float, nx: Float, ny: Float, nz: Float, u: Float, v: Float
     var mat: UInt32, bones: UInt32, weights: UInt32, extra: Float
-    var p: F3 { F3(px, py, pz) }
 }
 /// One contour feather in the rest pose.
 struct ContourFeather {
@@ -126,14 +124,13 @@ struct Quill {
 
 enum BirdMat {
     static let plume: UInt32 = 0, beak: UInt32 = 1, leg: UInt32 = 2, claw: UInt32 = 3, ring: UInt32 = 4, eye: UInt32 = 5,
-        lid: UInt32 = 6, mouth: UInt32 = 7, wingArm: UInt32 = 8
+        lid: UInt32 = 6, mouth: UInt32 = 7
 }
 
 enum Bone {
     static let body = 0, neck0 = 1, neckCount = 5, head = 6, jaw = 7, tail = 8
     static func leg(_ side: Int) -> Int { side > 0 ? 9 : 19 }  // tibia, tarsus, then 4 toes x 2
     static let count = 29
-    static let rows = count
 }
 @inline(__always) func packBones(_ b: [(Int, Float)]) -> (UInt32, UInt32) {
     var top = Array(b.sorted { $0.1 > $1.1 }.prefix(4))

@@ -78,19 +78,6 @@ final class MeshData {
         }
         for k in 0..<v.count { v[k].n = acc[k].norm }
     }
-    /// Give every triangle its own vertices and a flat normal.
-    func flatShaded() -> MeshData {
-        let m = MeshData()
-        var t = 0
-        while t < i.count {
-            let a = v[Int(i[t])], b = v[Int(i[t + 1])], c = v[Int(i[t + 2])]
-            let n = cross(b.p - a.p, c.p - a.p).norm
-            let x = m.add(a.p, n, a.uv), y = m.add(b.p, n, b.uv), z = m.add(c.p, n, c.uv)
-            m.tri(x, y, z)
-            t += 3
-        }
-        return m
-    }
 }
 
 /// Material identifiers; keep in sync with PathTracer.metal.
@@ -105,7 +92,6 @@ enum RayMask {
     static let solid: UInt32 = 0x01
     /// Overhead foliage, split in four groups that sway independently at runtime.
     static func canopy(_ group: Int) -> UInt32 { 0x02 << UInt32(group & 3) }
-    static let canopyAll: UInt32 = 0x1e
     /// Water surfaces: seen by camera and bounce rays, ignored by shadow rays.
     static let water: UInt32 = 0x20
 }

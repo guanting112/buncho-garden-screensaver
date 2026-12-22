@@ -27,9 +27,6 @@ final class Kit {
     lazy var sprigs: [Int] = (0..<24).map { _ in
         s.mesh(Props.mossSprig(&g, h: g.r(0.009, 0.016), leaf: g.r(0.0040, 0.0056), count: 30 + g.i(14)))
     }
-    lazy var tallSprigs: [Int] = (0..<16).map { _ in
-        s.mesh(Props.mossSprig(&g, h: g.r(0.020, 0.032), leaf: g.r(0.0062, 0.0085), count: 40 + g.i(16)))
-    }
     lazy var fronds: [Int] = (0..<14).map { _ in s.mesh(Props.mossFrond(&g, len: g.r(0.016, 0.026))) }
     /// Square moss tiles that replace individual plants wherever the carpet is closed. Index = species mix * 8 + variant.
     static let tile: Float = 0.032
@@ -88,10 +85,6 @@ final class Kit {
     }
     lazy var pebbles: [Int] = (0..<18).map { k in s.mesh(Props.pebble(seed: UInt64(100 + k))) }
     lazy var mapleFine: [Int] = (0..<16).map { k in s.mesh(Props.mapleLeaf(&g, segs: 40, curl: [0.25, 0.5, 0.9, 1.4][k % 4])) }
-    lazy var mapleCoarse: [Int] = (0..<8).map { _ in s.mesh(Props.mapleLeaf(&g, segs: 5, curl: g.r(0.2, 0.7), stem: false)) }
-    lazy var ovals: [Int] = (0..<6).map { _ in
-        s.mesh(Props.ovalLeaf(width: g.r(0.17, 0.24), fold: g.r(0.1, 0.5), droop: g.r(0.0, 0.35)))
-    }
     lazy var needles: [Int] = (0..<6).map { _ in
         let m = MeshData()
         var p = F3.zero, d = F3(1, 0, 0), pts = [p]
@@ -326,7 +319,6 @@ final class Kit {
 }
 
 enum Shots {
-    static let names = ["moss", "sand", "water"]
     static func make(_ name: String) -> Shot {
         switch name {
         case "sand": return sandGarden()
