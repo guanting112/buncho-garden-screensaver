@@ -139,7 +139,10 @@ enum Props {
                 let q = p + F3(seed * 3.3, 0, seed)
                 let n = F3(cos(th) * rho * 0.6, cos(ang) + 0.2, sin(th) * rho * 0.6).norm
                 let amp: Float = 0.0045 + 0.010 * sstep(0.55, 1, rho)
-                p += n * (fbm(q * 9, 5) * amp * 1.1 + fbm(q * 42, 4) * 0.0030 + pnoise(q * 210) * 0.0004)
+                // in steps, because older compilers give up on the whole expression
+                let bump: Float = fbm(q * 9, 5) * amp * 1.1, fine: Float = fbm(q * 42, 4) * 0.0030,
+                    grain: Float = pnoise(q * 210) * 0.0004
+                p += n * (bump + fine + grain)
                 p.y -= 0.004 * sstep(0.25, 0.75, ridged(q * 3.1, 4))  // shallow worn cracks
                 m.add(p, n, .zero)
             }
@@ -402,7 +405,8 @@ enum Props {
                     R = e.r * mix(0.955, hx, e.hex) * (1 - 0.018 * pow(corner, 3) * e.hex)
                 var p = F3(cos(th) * R, e.y + e.lift * corner, sin(th) * R)
                 let q = p + F3(seed, 0, 0), nn = F3(cos(th), 0.3, sin(th))
-                p += nn * (fbm(q * 14, 5) * nz * 2 + fbm(q * 70, 3) * nz * 0.8)
+                let bump: Float = fbm(q * 14, 5) * nz * 2, fine: Float = fbm(q * 70, 3) * nz * 0.8
+                p += nn * (bump + fine)
                 m.add(p, F3(0, 1, 0))
             }
         }

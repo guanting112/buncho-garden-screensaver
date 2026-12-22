@@ -52,7 +52,9 @@ extension Props {
                 }
                 var p = F3(c.x, 0, c.y) + dir * rad + F3(0, y, 0)
                 let q = p + F3(seed * 3.3, 0, seed)
-                p += n * (fbm(q * 8, 5) * 0.0085 * amp + fbm(q * 38, 4) * 0.0036 * min(amp, 1.2) + pnoise(q * 190) * 0.0004)
+                let bump: Float = fbm(q * 8, 5) * 0.0085 * amp, fine: Float = fbm(q * 38, 4) * 0.0036 * min(amp, 1.2)
+                let grain: Float = pnoise(q * 190) * 0.0004
+                p += n * (bump + fine + grain)
                 p.y -= 0.0035 * sstep(0.35, 0.8, ridged(q * 3.0, 4)) * (s > 0.32 ? 1 : 0)
                 let spill = sstep(0.5, 0.1, abs(atan2(sin(th - 1.95), cos(th - 1.95))))  // where the water runs over
                 m.add(p, n, F2(s < 0.29 ? 1 : max(sstep(0.075, 0.010, rad - Rb), spill * sstep(1.4, 0.3, s)), 0))
