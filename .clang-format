@@ -1,0 +1,19 @@
+# used for the Metal shaders: clang-format --assume-filename=x.cpp < Shaders/Bird.metal
+Language: Cpp
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 130
+PointerAlignment: Left
+DerivePointerAlignment: false
+ReferenceAlignment: Left
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+SortIncludes: Never
+ReflowComments: false
+BinPackParameters: true
+AlignAfterOpenBracket: DontAlign
+ContinuationIndentWidth: 4
+PenaltyReturnTypeOnItsOwnLine: 1000
