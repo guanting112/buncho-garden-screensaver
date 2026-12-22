@@ -1,5 +1,10 @@
 # Buncho Garden
 
+[![Build](https://github.com/guanting112/buncho-garden-screensaver/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/guanting112/buncho-garden-screensaver/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![macOS 14 or later on Apple silicon](https://img.shields.io/badge/macOS-14%2B%20on%20Apple%20silicon-black?logo=apple)](#requirements)
+[![Written in Swift and Metal](https://img.shields.io/badge/Swift%20%2B%20Metal-F05138?logo=swift&logoColor=white)](#how-it-works)
+
 A realistic macOS screen saver in which four Java sparrows wander around a Japanese garden. Written in Swift and Metal.
 
 *Buncho* is the Japanese name of the Java sparrow, a small finch that is a popular pet in Japan and Taiwan.
