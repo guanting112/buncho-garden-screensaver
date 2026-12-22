@@ -52,6 +52,8 @@ System Settings opens and asks for whom to install the screen saver. Then select
 
 It is listed as **Buncho Garden**.
 
+The **Options…** button lets you choose between 60 fps and 30 fps. At 30 fps the GPU has about half as much to do.
+
 Quit System Settings before you install a newer build, otherwise macOS may keep using the old one. If it still does, log out and back in.
 
 To uninstall, delete `~/Library/Screen Savers/BunchoGarden.saver`.
@@ -67,6 +69,7 @@ open "build/Buncho Garden Preview.app"
 | Key | Action |
 |---|---|
 | Space | Next garden |
+| R | Switch between 30 and 60 fps |
 | F | Full screen |
 | I | Show GPU time and frame rate |
 | Q or Esc | Quit |
@@ -82,13 +85,14 @@ open "build/Buncho Garden Preview.app"
 - **Gardens** are rendered ahead of time by a path tracer that uses Metal ray tracing. Moss, gravel and bamboo leaves are real geometry. Skylight and sunlight are stored as separate layers together with depth, terrain and the shade of the canopy, so sunlight, tree shadows, haze and depth of field are still computed live.
 - **Birds** are drawn in real time. Each one has about 24,000 individual feathers that catch the light, fluff up and shake. All four varieties share one skeleton and one set of feathers; a shader works out the markings from the position of each feather. A behavior system drives posture, gait and gaze, places the feet on the actual ground and steers the birds around each other.
 - **Water** is a live simulation of the wave equation. Falling drops and drinking birds make ripples.
-- **GPU load** is kept in check by adjusting the internal resolution, with one budget shared by all displays. The frame rate drops to 30 fps in Low Power Mode, when the machine is hot, or when the GPU stays overloaded.
+- **GPU load** is kept in check by adjusting the internal resolution, with one budget shared by all displays. Whatever you choose, the frame rate drops to 30 fps in Low Power Mode, when the machine is hot, or when the GPU stays overloaded.
 
 Measured on an M2 Pro with a 16-core GPU:
 
 | Displays | Frame rate | GPU load |
 |---|---|---|
 | One 5K display | 60 fps | about 50% |
+| One 5K display | 30 fps | about 27% |
 | 5K display and built-in display | 60 fps | about 80% |
 
 ## Development

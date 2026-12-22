@@ -1,6 +1,6 @@
 import AppKit
 
-/// Plays the screen saver in an ordinary window: space = next view, f = full screen, i = timing, q = quit.
+/// Plays the screen saver in an ordinary window: space = next view, r = 30 or 60 fps, f = full screen, i = timing, q = quit.
 ///   --resources <dir>   shaders and plates from another folder
 ///   --tour <seconds>    changes the view regularly and prints the timing
 final class PreviewView: NSView {
@@ -9,6 +9,7 @@ final class PreviewView: NSView {
     init(frame: NSRect, res: String) {
         super.init(frame: frame)
         host = GardenHost(view: self, resources: res)
+        host.player?.frameRate = .stored(in: .standard)
         label.textColor = .white
         label.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         label.isHidden = true
@@ -33,6 +34,10 @@ final class PreviewView: NSView {
     override func keyDown(with e: NSEvent) {
         switch e.charactersIgnoringModifiers {
         case " ": host.player?.next()
+        case "r":
+            guard let p = host.player else { return }
+            p.frameRate = p.frameRate == .full ? .half : .full
+            p.frameRate.store(in: .standard)
         case "f": window?.toggleFullScreen(nil)
         case "i": label.isHidden.toggle()
         case "q", "\u{1b}": NSApp.terminate(nil)

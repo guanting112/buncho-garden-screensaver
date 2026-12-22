@@ -6,6 +6,10 @@ import ScreenSaver
     private static var made = 0
     private var madeAtEnd: Int?
     private var host: GardenHost?, wanted = false, startedAt: CFTimeInterval = 0
+    /// Shared by the options sheet and the running screen saver, which may live in different processes.
+    private static let settings: UserDefaults =
+        Bundle(for: BunchoGardenView.self).bundleIdentifier.flatMap { ScreenSaverDefaults(forModuleWithName: $0) } ?? .standard
+    private static let options = OptionsSheet(settings)
     private static let willStop = Notification.Name("com.apple.screensaver.willstop")
 
     public override init?(frame: NSRect, isPreview: Bool) {
@@ -49,7 +53,11 @@ import ScreenSaver
     private func play() {
         super.startAnimation()
         startedAt = CACurrentMediaTime()
-        if host == nil, let r = Bundle(for: BunchoGardenView.self).resourcePath { host = GardenHost(view: self, resources: r) }
+        if host == nil, let r = Bundle(for: BunchoGardenView.self).resourcePath {
+            host = GardenHost(view: self, resources: r)
+            Self.settings.synchronize()
+            host?.player?.frameRate = .stored(in: Self.settings)
+        }
         host?.layout()
         host?.start()
     }
@@ -97,6 +105,6 @@ import ScreenSaver
     /// Timing summary, read by the host test tool.
     @objc public var statusText: String { host?.player?.status ?? "idle" }
     public override var isOpaque: Bool { true }
-    public override var hasConfigureSheet: Bool { false }
-    public override var configureSheet: NSWindow? { nil }
+    public override var hasConfigureSheet: Bool { true }
+    public override var configureSheet: NSWindow? { Self.options.open() }
 }

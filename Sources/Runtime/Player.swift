@@ -2,6 +2,15 @@ import AppKit
 import Metal
 import QuartzCore
 
+/// The frame rate that the user chose. The player may go below it, never above.
+enum FrameRate: Int {
+    case half = 30
+    case full = 60
+    private static let key = "BunchoGarden.frameRate"
+    static func stored(in d: UserDefaults) -> FrameRate { FrameRate(rawValue: d.integer(forKey: key)) ?? .full }
+    func store(in d: UserDefaults) { d.set(rawValue, forKey: Self.key) }
+}
+
 /// Drives one display: loads resources, paces frames, rotates views and keeps the GPU cost in check.
 final class Player {
     let layer = CAMetalLayer()
@@ -16,6 +25,15 @@ final class Player {
         fadeOut = -1.0, swapping = false, dead = false, counted = false
     private var half = false, skip = false, tuneAt = 0.0, up = 0.0, rate = 0.0
     private(set) var error: String?
+    var frameRate = FrameRate.full {
+        didSet {
+            guard frameRate != oldValue, let e = engine else { return }
+            remember(e)
+            recall(e)
+            rate = 0
+            tuneAt = up
+        }
+    }
     static let fadeTime = 1.6, topHeight = 1800
 
     init?(resources: String) {
@@ -103,10 +121,10 @@ final class Player {
     func tick(_ now: CFTimeInterval) {
         guard let e = engine, !dead else { return }
         let dt = last == 0 ? 1 / 60.0 : min(now - last, 0.1)
-        // half rate in the thumbnail and when the machine is hot, saving power, or cannot keep up
+        // half rate on request, in the thumbnail and when the machine is hot, saving power, or cannot keep up
         let p = ProcessInfo.processInfo,
             slow =
-                small || half || p.isLowPowerModeEnabled
+                small || half || frameRate == .half || p.isLowPowerModeEnabled
                 || p.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
         if slow && last != 0 {
             skip.toggle()
@@ -171,7 +189,8 @@ final class Player {
             e.maxHeight = min(480, cap)
             return
         }
-        key = "BunchoGarden.budget.\(Int(layer.drawableSize.height)).\(NSScreen.screens.count)"
+        key =
+            "BunchoGarden.budget.\(Int(layer.drawableSize.height)).\(NSScreen.screens.count)" + (frameRate == .half ? ".30" : "")
         let v = UserDefaults.standard.integer(forKey: key)
         half = v < 0
         e.maxHeight = min(cap, v == 0 ? 1440 : max(abs(v), 900))
@@ -185,18 +204,19 @@ final class Player {
     private func tune(_ e: Engine, slow: Bool) {
         if small || up < 3 || up - tuneAt < 2 { return }
         tuneAt = up
-        let load = GPUMeter.shared.load, limit = Self.live > 1 ? 0.80 : 0.70, sharp = min(1240, cap)
+        let load = GPUMeter.shared.load, full = Self.live > 1 ? 0.80 : 0.70, sharp = min(1240, cap)
+        let limit = frameRate == .half ? full / 2 : full  // half the frames should mean half the load, not more pixels
         let late = !slow && rate > 1 / 50.0  // something else keeps the GPU busy
         strain = load > 0.90 || late ? strain + 1 : 0
         if load > limit || late {
             if e.maxHeight > sharp {
                 e.maxHeight = max(sharp, Int(Double(e.maxHeight) * 0.92))
-            } else if !half {
+            } else if !half && frameRate == .full {
                 if strain < 4 { return }  // a passing disturbance is no reason to change the frame rate
                 half = true
                 fullAgain = up + retry
                 retry *= 2
-            } else if e.maxHeight > 900 && !late {
+            } else if load > full && e.maxHeight > 900 && !late {
                 e.maxHeight = max(900, Int(Double(e.maxHeight) * 0.92))
             }
         } else if half && up > fullAgain && load * 2 * (0.35 + 0.65 * pow(Double(sharp) / Double(e.maxHeight), 2)) < limit * 0.9 {

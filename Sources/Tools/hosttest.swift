@@ -2,7 +2,8 @@ import AppKit
 import ScreenSaver
 
 /// Loads a finished .saver bundle the way the system does and reports what it is doing.
-///   hosttest <path.saver> [--seconds 12] [--screens all|main] [--size 1280x720 [--views 1]] [--cycles 1] [--settle 2.8] [--pile]
+///   hosttest <path.saver> [--seconds 12] [--screens all|main] [--size 1280x720 [--views 1]] [--cycles 1] [--settle 2.8] [--pile] [--choose 30]
+/// With --choose 30 or 60 it first picks that frame rate in the options sheet, by pressing the buttons.
 /// With --pile every cycle is a session like on recent systems: new views are made, the old ones are kept and started as well,
 /// and the end is only announced by a notification.
 @main final class HostTest: NSObject, NSApplicationDelegate {
@@ -36,7 +37,7 @@ import ScreenSaver
         print("loaded \(NSStringFromClass(c)) from \(b.bundleIdentifier ?? "?")")
         kind = c
         make()
-        begin()
+        if args.contains("--choose") { choose(opt("choose", "60")) } else { begin() }
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [self] _ in
             for (i, v) in views.enumerated() {
                 print(
@@ -44,6 +45,24 @@ import ScreenSaver
                         format: "%5.1f  view %d  %@  memory %.0f MB", CACurrentMediaTime() - t0, i,
                         (v.value(forKey: "statusText") as? String) ?? "-", footprint()))
             }
+        }
+    }
+    func choose(_ rate: String) {
+        guard views[0].hasConfigureSheet, let s = views[0].configureSheet else {
+            print("no options")
+            exit(1)
+        }
+        func buttons(_ v: NSView) -> [NSButton] { v.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons($0) } }
+        let all = buttons(s.contentView!)
+        windows[0].beginSheet(s) { [self] _ in
+            print("options closed")
+            begin()
+        }
+        print("options in window \(s.windowNumber): " + all.map { "\($0.title) [\($0.state.rawValue)]" }.joined(separator: ", "))
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(opt("look", "1"))!) {
+            all.first { $0.title.hasPrefix(rate) }?.performClick(nil)
+            print("chosen: " + all.filter { $0.state == .on }.map { $0.title }.joined(separator: ", "))
+            all.first { $0.title == "OK" }?.performClick(nil)
         }
     }
     func make() {
