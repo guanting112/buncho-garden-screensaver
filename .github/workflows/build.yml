@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26 # Apple silicon
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Versions
+        run: |
+          sw_vers
+          swift --version
+          xcrun --show-sdk-version
+      - name: Build the screen saver and the preview app
+        run: ./build.sh
+      - name: Check the signatures
+        run: |
+          codesign --verify --strict build/BunchoGarden.saver
+          codesign --verify --strict "build/Buncho Garden Preview.app"
+      - name: Pack
+        run: |
+          ditto -c -k --keepParent build/BunchoGarden.saver BunchoGarden.saver.zip
+          ditto -c -k --keepParent "build/Buncho Garden Preview.app" BunchoGardenPreview.app.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: BunchoGarden.saver.zip
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: BunchoGardenPreview.app.zip
+          archive: false
+          if-no-files-found: error

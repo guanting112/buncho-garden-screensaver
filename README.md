@@ -115,6 +115,8 @@ Measured on an M2 Pro with a 16-core GPU:
 ./build/hosttest build/BunchoGarden.saver --size 960x540 --cycles 4 --pile
 ```
 
+GitHub Actions builds every change to `main` and attaches the screen saver and the preview app to the run (see `.github/workflows/build.yml`).
+
 The finished gardens are in `Assets/`. They only have to be rendered again after changing a scene, which takes 10 to 20 minutes per garden on an M2 Pro:
 
 ```sh
