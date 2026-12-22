@@ -69,7 +69,7 @@ import ScreenSaver
         for w in windows { w.orderOut(nil) }
         var frames: [(NSRect, NSScreen?)] = []
         let size = opt("size", "")
-        if size != "" {
+        if !size.isEmpty {
             let q = size.split(separator: "x").map { Double($0)! }
             frames = (0..<Int(opt("views", "1"))!).map {
                 (NSRect(x: 80 + 60 * Double($0), y: 80 + 60 * Double($0), width: q[0], height: q[1]), nil)
@@ -82,7 +82,7 @@ import ScreenSaver
         for (f, _) in frames {
             let w = NSWindow(contentRect: f, styleMask: .borderless, backing: .buffered, defer: false)
             w.isReleasedWhenClosed = false
-            w.level = size != "" ? .floating : .screenSaver
+            w.level = size.isEmpty ? .screenSaver : .floating
             w.backgroundColor = .black
             w.setFrame(f, display: false)
             guard let v = kind.init(frame: NSRect(origin: .zero, size: f.size), isPreview: false) else {

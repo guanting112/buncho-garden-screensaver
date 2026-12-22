@@ -56,18 +56,24 @@ final class Tracer {
     init(shaderDir: String) {
         dev = MTLCreateSystemDefaultDevice()!
         q = dev.makeCommandQueue()!
-        let src = try! String(contentsOfFile: shaderDir + "/PathTracer.metal", encoding: .utf8)
-        let o = MTLCompileOptions()
-        do { lib = try dev.makeLibrary(source: src, options: o) } catch {
+        do {
+            let src = try String(contentsOfFile: shaderDir + "/PathTracer.metal", encoding: .utf8)
+            lib = try dev.makeLibrary(source: src, options: MTLCompileOptions())
+        } catch {
             logLine("\(error)")
             exit(1)
         }
     }
     func pipe(_ n: String) -> MTLComputePipelineState {
         if let p = pipes[n] { return p }
-        let p = try! dev.makeComputePipelineState(function: lib.makeFunction(name: n)!)
-        pipes[n] = p
-        return p
+        do {
+            let p = try dev.makeComputePipelineState(function: lib.makeFunction(name: n)!)
+            pipes[n] = p
+            return p
+        } catch {
+            logLine("\(n): \(error)")
+            exit(1)
+        }
     }
 
     func build(_ s: SceneBuilder) {
@@ -82,8 +88,8 @@ final class Tracer {
         vb = dev.makeBuffer(length: max(nv, 1) * 32, options: .storageModeShared)!
         ib = dev.makeBuffer(length: max(ni, 1) * 4, options: .storageModeShared)!
         for (k, m) in s.meshes.enumerated() {
-            m.v.withUnsafeBytes { memcpy(vb.contents() + Int(vofs[k]) * 32, $0.baseAddress!, $0.count) }
-            m.i.withUnsafeBytes { memcpy(ib.contents() + Int(iofs[k]) * 4, $0.baseAddress!, $0.count) }
+            _ = m.v.withUnsafeBytes { memcpy(vb.contents() + Int(vofs[k]) * 32, $0.baseAddress!, $0.count) }
+            _ = m.i.withUnsafeBytes { memcpy(ib.contents() + Int(iofs[k]) * 4, $0.baseAddress!, $0.count) }
         }
         // Bottom level structures, compacted.
         blas = []
@@ -227,7 +233,7 @@ final class Tracer {
                 MTLSize(width: w, height: min(n * 8, h - b0 * 8), depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
             e.endEncoding()
-            cb.addCompletedHandler { [unowned self] d in
+            cb.addCompletedHandler { d in
                 let dt = d.gpuEndTime - d.gpuStartTime
                 lock.lock()
                 self.gpuTime += dt

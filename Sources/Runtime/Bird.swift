@@ -22,14 +22,14 @@ final class Bird {
         hx = Spring(), hy = Spring(), hz = Spring()
     private var fluff = Spring(0.1), hfluff = Spring(0.06), tp = Spring(), ty = Spring(), tr = Spring(), ts = Spring(0.04),
         w: [[Spring]] = [[Spring]](repeating: [Spring](repeating: Spring(), count: 5), count: 2)
-    private var heldHead: F3? = nil, headVel = F3.zero
+    private var heldHead: F3?, headVel = F3.zero
     // gaze: world yaw, pitch and roll of the head; `local` makes the yaw follow the body
     var gy = Tween(), gp = Tween(), gr = Tween(), gazeLocal = false
     private var hold: Float = 0.5
     // eyelids
     private var blink: Float = 1, nextBlink: Float = 2
     var act: Act?, alert: Float = 0.5, sleepy: Float = 0, cooldown: [String: Float] = [:], last = ""
-    var rigidLift: Float? = nil  // hops drive the body height directly while pushing off
+    var rigidLift: Float?  // hops drive the body height directly while pushing off
     private var t: Float = 0
 
     init(_ i: Int, _ v: Variety, at p: F2, yaw: Float, stage: Stage, seed: UInt64) {
@@ -68,7 +68,7 @@ final class Bird {
     }
     var duo: Duo?
     /// Where the current hop ends, so that two birds never aim at the same spot.
-    var landing: F2? = nil
+    var landing: F2?
 
     /// Which side has room for a turned head or an open wing: 1 right, -1 left, nil between two neighbours.
     func roomySide() -> Float? {

@@ -43,7 +43,10 @@ import ScreenSaver
     public override func startAnimation() {
         if wanted { return }
         wanted = true
-        guard let m = madeAtEnd, !small else { return play() }
+        guard let m = madeAtEnd, !small else {
+            play()
+            return
+        }
         // The system keeps the views of earlier sessions and starts them again next to the new ones: go on only without a successor.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             guard let s = self, s.wanted, s.host == nil else { return }

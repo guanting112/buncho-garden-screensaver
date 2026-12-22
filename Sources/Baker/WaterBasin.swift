@@ -183,7 +183,7 @@ extension Shots {
         let lip = MeshData()
         do {
             let u = dir.anyPerp, v = cross(dir, u)
-            var l: (UInt32, UInt32)? = nil
+            var l: (UInt32, UInt32)?
             for i in 0...28 {
                 let a = Float(i) / 28 * TAU, e = u * cos(a) + v * sin(a), x = lip.add(tip + e * r, -dir, F2(0, 0.1)),
                     y = lip.add(tip + e * r * 0.80, -dir, F2(0, 0.1))

@@ -443,7 +443,8 @@ enum Acts {
         return s
     }
 
-    struct Groom { var ofs: F3, yaw: Float, pitch: Float, roll: Float, lean: F3, wing: WingPose, stroke: F3 }  // mirrored for the left side
+    /// Given for the right side and mirrored for the left one.
+    struct Groom { var ofs: F3, yaw: Float, pitch: Float, roll: Float, lean: F3, wing: WingPose, stroke: F3 }
     static let grooms: [Groom] = [
         Groom(
             ofs: F3(-1.7, -0.2, 1.0), yaw: -140, pitch: -25, roll: 20, lean: F3(0, 0.02, 0), wing: WingPose(),
@@ -487,7 +488,8 @@ enum Acts {
                     }
                 ))
             for _ in 0..<(2 + b.g.i(3)) {
-                let d = b.g.r(0.45, 1.0), j = F3(b.g.s(), b.g.s(), b.g.s()) * 0.28, r = b.g.r(8, 11)  // nibble along a feather, then grab the next one
+                // nibble along a feather, then grab the next one
+                let d = b.g.r(0.45, 1.0), j = F3(b.g.s(), b.g.s(), b.g.s()) * 0.28, r = b.g.r(8, 11)
                 s.append(
                     (
                         d,

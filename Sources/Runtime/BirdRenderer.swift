@@ -117,7 +117,7 @@ final class BirdRenderer {
         func pso(_ v: String, _ f: String?, a2c: Bool, shadow: Bool) throws -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = lib.makeFunction(name: v)!
-            if let f = f { d.fragmentFunction = lib.makeFunction(name: f)! }
+            if let f { d.fragmentFunction = lib.makeFunction(name: f)! }
             d.depthAttachmentPixelFormat = .depth32Float
             if !shadow {
                 d.colorAttachments[0].pixelFormat = color
@@ -150,7 +150,7 @@ final class BirdRenderer {
     }
 
     /// Shares geometry, textures and pipelines; only the per-frame buffers are new.
-    init(sharing o: BirdRenderer) throws {
+    init(sharing o: BirdRenderer) {
         dev = o.dev
         solid = o.solid
         solidIdx = o.solidIdx

@@ -15,7 +15,7 @@ case "preview":
     let t0 = Date(), shot = Shots.make(opt("shot", "moss"))
     logLine("scene \(shot.name) generated in \(String(format: "%.1f", Date().timeIntervalSince(t0)))s")
     if opt("fast", "1") == "1", #available(macOS 26.0, *) { Tracer.usage = .preferFastIntersection }
-    if opt("drop", "") != "" {
+    if !opt("drop", "").isEmpty {
         let ids = Set(opt("drop", "").split(separator: ",").map { UInt32($0)! })
         shot.scene.inst.removeAll { ids.contains($0.mat) }
     }

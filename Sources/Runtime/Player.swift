@@ -61,7 +61,8 @@ final class Player {
                 if s.dead { return }
                 let sh = try Self.cache ?? Shared(dir: s.dir, dev: d)
                 Self.cache = sh
-                var g = RNG(UInt64(Date().timeIntervalSince1970 / 60))  // the same order on all displays, each starting at another view
+                // the same order on all displays, each starting at another view
+                var g = RNG(UInt64(Date().timeIntervalSince1970 / 60))
                 var o = sh.names
                 for i in stride(from: o.count - 1, to: 0, by: -1) { o.swapAt(i, g.i(i + 1)) }
                 o = Array(o[(n % o.count)...] + o[..<(n % o.count)])

@@ -1,6 +1,7 @@
 # Buncho Garden
 
 [![Build](https://github.com/guanting112/buncho-garden-screensaver/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/guanting112/buncho-garden-screensaver/actions/workflows/build.yml)
+[![Swift lint](https://github.com/guanting112/buncho-garden-screensaver/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/guanting112/buncho-garden-screensaver/actions/workflows/lint.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![macOS 14 or later on Apple silicon](https://img.shields.io/badge/macOS-14%2B%20on%20Apple%20silicon-black?logo=apple)](#requirements)
 [![Written in Swift and Metal](https://img.shields.io/badge/Swift%20%2B%20Metal-F05138?logo=swift&logoColor=white)](#how-it-works)
@@ -118,6 +119,7 @@ Measured on an M2 Pro with a 16-core GPU:
 ./build.sh              # screen saver and preview app
 ./build.sh snapshot     # renders pictures without a window
 ./build.sh hosttest     # loads the .saver the way the system does, reports frame rate and memory
+./build.sh lint         # layout, common mistakes and compiler warnings (needs SwiftLint)
 
 # a picture of the silver bird drinking (act0 = white, act1 = silver, act2 = sakura, act3 = cream)
 ./build/snapshot --shot water --t 10 --act1 drink --out /tmp/water.png
@@ -132,7 +134,7 @@ Measured on an M2 Pro with a 16-core GPU:
 ./build/hosttest build/BunchoGarden.saver --size 960x540 --cycles 4 --pile
 ```
 
-GitHub Actions builds every change of the code on `main` and attaches the screen saver and the preview app to the run (see `.github/workflows/build.yml`). A tag such as `v1.0` also publishes them as a release; it has to match the version in `Support/*.plist`.
+GitHub Actions lints and builds every change of the code on `main` and attaches the screen saver and the preview app to the run (see `.github/workflows`). A tag such as `v1.0` also publishes them as a release; it has to match the version in `Support/*.plist`.
 
 The finished gardens are in `Assets/`. They only have to be rendered again after changing a scene, which takes 10 to 20 minutes per garden on an M2 Pro:
 

@@ -189,7 +189,7 @@ enum Props {
             let out = F3(cos(az), 0, sin(az)), side = F3(-sin(az), 0, cos(az)), w = len * 0.085 * g.r(0.85, 1.2)
             var p = at(0.12 + 0.88 * t), e = el
             let curl = mix(1.0, 0.25, t) * g.r(0.4, 1.3)
-            var last: (UInt32, UInt32)? = nil
+            var last: (UInt32, UInt32)?
             let prof: [Float] = [0.75, 1.0, 0.72, 0.0], N = 3
             for s in 0...N {
                 let x = Float(s) / Float(N), d = out * cos(e) + F3(0, 1, 0) * sin(e), n = (F3(0, 1, 0) * cos(e) - out * sin(e))
@@ -274,7 +274,7 @@ enum Props {
             let a = lobeAng[li], L = lobeLen[li] * g.r(0.94, 1.05), ax = F2(sin(a), cos(a)), pr = F2(cos(a), -sin(a)),
                 W: Float = 0.150 * L
             for sg in [Float(-1), 1] {
-                var last: (UInt32, UInt32)? = nil
+                var last: (UInt32, UInt32)?
                 for s in 0...segs {
                     let x = Float(s) / Float(segs), r = x * L
                     let f = pow(max(x, 0) / 0.46, 1.25) * pow((1 - x) / 0.54, 1.18) * 1.0
@@ -309,7 +309,7 @@ enum Props {
     /// Simple folded elliptical leaf along +x, unit length. uv = (along, across).
     static func ovalLeaf(width: Float, fold: Float, droop: Float, segs: Int = 4) -> MeshData {
         let m = MeshData()
-        var last: [UInt32]? = nil
+        var last: [UInt32]?
         for s in 0...segs {
             let x = Float(s) / Float(segs), w = width * pow(sin(PI * pow(x, 0.8)), 0.8) * (s == 0 || s == segs ? 0.12 : 1),
                 y = -droop * x * x
@@ -351,7 +351,7 @@ enum Props {
         for _ in 0..<blades {
             let az = g.f() * TAU, out = F3(cos(az), 0, sin(az)), side = F3(-sin(az), 0, cos(az)), L = len * g.r(0.55, 1.15),
                 w = width * g.r(0.7, 1.2)
-            var p = out * g.f() * len * 0.10, e = rad(g.r(62, 88)), last: (UInt32, UInt32)? = nil
+            var p = out * g.f() * len * 0.10, e = rad(g.r(62, 88)), last: (UInt32, UInt32)?
             let dr = g.r(0.10, 0.30), N = 7
             for s in 0...N {
                 let x = Float(s) / Float(N), hw = w * 0.5 * (1 - pow(x, 2.6)) + 0.00005, n = F3(0, 1, 0) * cos(e) - out * sin(e)

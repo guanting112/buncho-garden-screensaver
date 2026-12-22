@@ -65,8 +65,8 @@ final class Stage {
     var camera = F3(0, 0, 1.03), focus: Float = 1.3, aperture: Float = 0.0105, exposure: Float = 3.0, haze: Float = 0.0022,
         wind: Float = 0.6, gust: Float = 0, sunMul: Float = 1, skyMul: Float = 1, waterY: Float = 0, shafts: Float = 0.14,
         warm: Float = 0
-    var sunLock: Float? = nil  // fixes the cloud cover, for tests
-    var closeUp: (bird: Int, zoom: Float)? = nil  // follows one bird, for tests
+    var sunLock: Float?  // fixes the cloud cover, for tests
+    var closeUp: (bird: Int, zoom: Float)?  // follows one bird, for tests
     let leaves = LeafSystem()
     let water: WaterSystem?
     private let home: F2
@@ -243,7 +243,7 @@ final class Stage {
     /// Walks to the edge of the basin and drinks.
     private func drink(_ b: Bird) -> Act {
         guard let w = water else { return Acts.idle(1) }
-        var best: (F2, Float, Float)? = nil
+        var best: (F2, Float, Float)?
         for _ in 0..<40 {
             let a = b.g.f() * TAU, d = F2(cos(a), sin(a)), p = w.c + d * (w.R + b.g.r(0.022, 0.030))
             if !shot.terrain.canStand(p) || !shot.terrain.inView(p) || !room(p, for: b) || taken(p, for: b) { continue }
@@ -264,7 +264,7 @@ final class Stage {
     }
     /// Finds a free place next to another bird and the direction to face there.
     private func place(_ k: Duo.Kind, _ b: Bird, by o: Bird) -> (F2, Float)? {
-        var best: (F2, Float)? = nil, bs: Float = 1e9
+        var best: (F2, Float)?, bs: Float = 1e9
         for q in [Float(1), -1] {
             for f in [Float(0), 0.010, -0.012] {
                 let

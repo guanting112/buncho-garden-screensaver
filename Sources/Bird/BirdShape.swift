@@ -136,7 +136,7 @@ enum Bone {
     static let rows = count
 }
 @inline(__always) func packBones(_ b: [(Int, Float)]) -> (UInt32, UInt32) {
-    var top = b.sorted { $0.1 > $1.1 }.prefix(4).map { $0 }
+    var top = Array(b.sorted { $0.1 > $1.1 }.prefix(4))
     while top.count < 4 { top.append((0, 0)) }
     let s = max(top.reduce(0) { $0 + $1.1 }, 1e-6)
     var ids: UInt32 = 0, ws: UInt32 = 0, used: Int = 0

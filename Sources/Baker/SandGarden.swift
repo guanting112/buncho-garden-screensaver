@@ -54,7 +54,7 @@ extension Props {
                     let a = slope(Float(k) / Float(courses)), b = slope(Float(k + 1) / Float(courses)),
                         n = F3(0, half, rise * sg).norm
                     // concave pan tile with a small step at its lower edge
-                    var prev: [UInt32]? = nil
+                    var prev: [UInt32]?
                     for j in 0...6 {
                         let v = Float(j) / 6, sag = 0.010 * (4 * (v - 0.5) * (v - 0.5) - 1), x = x0 + v * pitch,
                             nn = (n + F3(-(v - 0.5) * 0.9, 0, 0)).norm
@@ -69,7 +69,7 @@ extension Props {
                         prev = r
                     }
                     // half-round cover tile
-                    var last: [UInt32]? = nil
+                    var last: [UInt32]?
                     for j in 0...8 {
                         let an = Float(j) / 8 * PI, ca = cos(an), sa = sin(an), r0: Float = 0.0205, r1: Float = 0.0235,
                             nn = (F3(ca, sa, 0) + n * 0.2).norm
@@ -89,7 +89,7 @@ extension Props {
                 // round end tile and drip edge
                 let e = slope(1), ec = F3(x0, e.y + 0.004, (half + 0.012) * sg), seg = 18
                 for (r0, r1, dz) in [(Float(0), Float(0.012), Float(0.004)), (0.012, 0.019, 0.0), (0.019, 0.0265, 0.005)] {
-                    var l: (UInt32, UInt32)? = nil
+                    var l: (UInt32, UInt32)?
                     for j in 0...seg {
                         let an = Float(j) / Float(seg) * TAU, d = F3(cos(an), sin(an), 0),
                             i0 = t.add(ec + d * r0 + F3(0, 0, dz * sg), F3(0, 0, sg)),
@@ -98,7 +98,7 @@ extension Props {
                         l = (i0, i1)
                     }
                 }
-                var l: (UInt32, UInt32)? = nil
+                var l: (UInt32, UInt32)?
                 for j in 0...seg {
                     let an = Float(j) / Float(seg) * TAU, d = F3(cos(an), sin(an), 0),
                         i0 = t.add(ec + d * 0.0265 + F3(0, 0, 0.005 * sg), d),

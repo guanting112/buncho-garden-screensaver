@@ -69,7 +69,7 @@ final class Engine {
     init(shared: Shared, shot name: String, seed: UInt64, outFormat: MTLPixelFormat) throws {
         S = shared
         dev = S.dev
-        birds = try BirdRenderer(sharing: S.birds)
+        birds = BirdRenderer(sharing: S.birds)
         shot = try S.shot(name)
         stage = Stage(shot: shot, seed: seed)
         self.outFormat = outFormat

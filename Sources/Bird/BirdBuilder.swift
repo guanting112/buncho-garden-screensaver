@@ -37,7 +37,7 @@ extension BirdModel {
                     var c = F3.zero, n: Float = 0
                     let b = x + nx * (y + ny * z)
                     var mask = 0
-                    for k in 0..<8 { if val[b + (k & 1) + nx * ((k >> 1 & 1) + ny * (k >> 2))] < 0 { mask |= 1 << k } }
+                    for k in 0..<8 where val[b + (k & 1) + nx * ((k >> 1 & 1) + ny * (k >> 2))] < 0 { mask |= 1 << k }
                     if mask == 0 || mask == 255 { continue }
                     for (a, e) in Self.edges {
                         let va = val[b + (a & 1) + nx * ((a >> 1 & 1) + ny * (a >> 2))],
@@ -358,7 +358,8 @@ extension BirdModel {
     // MARK: wing bed
     /// Tabulates the folded-wing surface for the right wing: x' along the body, b = arc length away from the spine.
     func buildBed() {
-        let W = Self.bedW, H = Self.bedH, X = BirdShape.wingX, U = cross(F3(0, 0, 1), X)  // U = "up" perpendicular to the wing axis
+        // U = "up" perpendicular to the wing axis
+        let W = Self.bedW, H = Self.bedH, X = BirdShape.wingX, U = cross(F3(0, 0, 1), X)
         bedPos = [F4](repeating: .zero, count: W * H)
         bedNrm = bedPos
         var P = [F4](repeating: .zero, count: W * H), N = P
@@ -490,11 +491,9 @@ extension BirdModel {
                 for dy in -1...1 {
                     for dx in -1...1 {
                         if let l = grid[key &+ SIMD3(Int32(dx), Int32(dy), Int32(dz))] {
-                            for k in l {
-                                if (feathers[k].p - p).len < min(rad, 0.31) {
-                                    ok = false
-                                    break search
-                                }
+                            for k in l where (feathers[k].p - p).len < min(rad, 0.31) {
+                                ok = false
+                                break search
                             }
                         }
                     }

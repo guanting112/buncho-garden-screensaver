@@ -1,0 +1,44 @@
+# swift-format takes care of the layout (.swift-format); SwiftLint looks for mistakes.
+included:
+  - Sources
+disabled_rules:
+  # short names and long numeric functions are normal in graphics code
+  - cyclomatic_complexity
+  - file_length
+  - function_body_length
+  - function_parameter_count
+  - identifier_name
+  - large_tuple
+  - type_body_length
+  - type_name
+  # decided by swift-format
+  - line_length
+  - opening_brace
+  - trailing_comma
+opt_in_rules:
+  - array_init
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - contains_over_range_nil_comparison
+  - discarded_notification_center_observer
+  - empty_collection_literal
+  - empty_count
+  - empty_string
+  - fatal_error_message
+  - first_where
+  - flatmap_over_map_reduce
+  - identical_operands
+  - last_where
+  - lower_acl_than_parent
+  - overridden_super_call
+  - prohibited_super_call
+  - redundant_nil_coalescing
+  - return_value_from_void_function
+  - shorthand_optional_binding
+  - sorted_first_last
+  - toggle_bool
+  - unhandled_throwing_task
+  - unneeded_throws_rethrows
+  - unowned_variable_capture
+  - yoda_condition
