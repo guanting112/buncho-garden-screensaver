@@ -12,7 +12,7 @@ A realistic macOS screen saver in which four Java sparrows wander around a Japan
 
 ## Why
 
-I love Java sparrows, but my family thinks I am not suited to keeping pets. So I made this screen saver, to keep birds in another form. The idea, the four varieties and the Japanese garden are mine; Claude Code wrote the code.
+I like Java Sparrows, but my family and friends don't think I should keep pets, so I made this application, to keep birds, I used Claude Opus 5.6 to write the code.
 
 ![Buncho Garden, a macOS screen saver with four Java sparrows](docs/social-cover.jpg)
 
