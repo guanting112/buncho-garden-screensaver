@@ -74,7 +74,7 @@ final class Stage {
     private var focusOn = 0, focusHold: Float = 6, fz = Spring(1.3), cx = Spring(), cy = Spring(), cz = Spring(1.03), seed: Float
     /// Test hook: behaviours to run before anything else, per bird.
     var forced: [Int: [String]] = [:]
-    private var duoIn: Float
+    private var duoIn: Float, bathIn: Float = .infinity
 
     init(shot: ShotAssets, seed: UInt64) {
         self.shot = shot
@@ -84,6 +84,7 @@ final class Stage {
         self.seed = Float(seed % 97)
         duoIn = 20
         duoIn = g.r(8, 18)
+        if water != nil { bathIn = g.r(5, 12) }  // early enough to be seen every time this garden is on
         let e = shot.meta.extra
         if let v = e["exposure"] { exposure = v[0] }
         if let v = e["aperture"] { aperture = v[0] }
@@ -129,6 +130,11 @@ final class Stage {
         cy.x = m.y
         cz.x = m.z
         camera = m
+    }
+    /// What the feet find: the terrain, or in the basin a place to stand below the surface.
+    func ground(_ p: F2) -> Float {
+        if let w = water, w.inside(p) { return w.level - WaterSystem.wade }
+        return shot.terrain.height(p)
     }
     func depth(_ p: F3) -> Float { dot(p - shot.eye, shot.fwd) }
     func ndc(_ p: F3) -> F2 {
@@ -184,6 +190,7 @@ final class Stage {
         leaves.step(dt, &g, wind: F2(0.6, 0.3) * (0.4 + gust), t: t)
         water?.step(dt)
         duoIn -= dt
+        bathIn -= dt
         for b in birds { b.step(dt) }
         // focus follows whoever is doing something interesting
         focusHold -= dt
@@ -232,6 +239,7 @@ final class Stage {
             return Chain("rest", rest: 40, [{ b in Travel(b.pos, face: a) }, { b in Rest(b.g.r(9, 18)) }])
         case "chirp": return Acts.chirp(b)
         case "drink": return drink(b)
+        case "bathe": return bathe(b) ?? Acts.idle(1)
         case "dance": return Acts.dance(b)
         case "duo-preen": return b.other.flatMap { start(.preen, b, with: $0) } ?? Acts.idle(1)
         case "duo-rest": return b.other.flatMap { start(.rest, b, with: $0) } ?? Acts.idle(1)
@@ -257,6 +265,61 @@ final class Stage {
                 { b in Travel(t.0, face: t.1 + b.g.s() * 0.35, brisk: 0.6, near: 0.012) },
                 { b in (b.pos - w.c).len < w.R + 0.045 ? Acts.drink(b, w) : nil },
             ])
+    }
+    /// Walks to the edge of the basin, hops in, bathes, and dries itself afterwards.
+    private func bathe(_ b: Bird) -> Act? {
+        guard let w = water else { return nil }
+        let T = shot.terrain, spout = F2(w.s0.x, w.s0.z)
+        var best: (F2, F2, Float)?
+        for _ in 0..<80 {
+            let a = b.g.f() * TAU, e = w.c + F2(cos(a), sin(a)) * (w.R + b.g.r(0.022, 0.030)),
+                p = w.c + F2(b.g.r(-0.15, 0.55), b.g.r(-0.40, 0.20)) * w.R, d = p - e, tail = p - d.norm * 0.085
+            if d.len > 0.15 || (p - spout).len < 0.075 || !w.inside(tail, margin: 0.008) { continue }
+            if !T.canStand(e) || !T.inView(e) || !room(e, for: b) || taken(e, for: b) || !room(p, for: b) { continue }
+            let s = (e - b.pos).len + b.g.f() * 0.10
+            if s < (best?.2 ?? 1e9) { best = (e, p, s) }
+        }
+        guard let (e, p, _) = best else { return nil }
+        let way = heading(p - e)
+        func wet(_ b: Bird) -> Bool { w.inside(b.pos) }
+        return Chain(
+            "bath", rest: 90,
+            [
+                { _ in Travel(e, face: way, brisk: 0.7, near: 0.012) },
+                { b in (b.pos - w.c).len < w.R + 0.045 ? Acts.consider(b) : nil },
+                { b in
+                    let s = b.stage
+                    guard (b.pos - p).len < 0.17, s.free(p, for: b) else {  // the way was blocked
+                        s.bathIn = 4
+                        return nil
+                    }
+                    s.focusOn = b.index
+                    s.focusHold = 14
+                    return Hop(b, to: p, yaw: heading(p - b.pos))
+                },
+                { b in wet(b) ? Acts.bathe(b, w) : nil },
+                { b in wet(b) ? GetOut() : nil },
+                { b in b.wet > 0.2 ? Acts.shakeOff(b) : nil },
+                { b in b.wet > 0.2 ? Acts.preen(b, parts: 2 + b.g.i(2)) : nil },
+                { b in b.wet > 0.2 ? Acts.shakeOff(b) : nil },
+            ])
+    }
+    /// Where a bird can get out of the water, and the direction to hop there.
+    func shore(for b: Bird) -> (F2, Float)? {
+        guard let w = water else { return nil }
+        var best: (F2, Float)?, bs: Float = 1e9
+        for _ in 0..<40 {
+            let a = b.g.f() * TAU, p = w.c + F2(cos(a), sin(a)) * (w.R + b.g.r(0.024, 0.036)), d = p - b.pos
+            if d.len > 0.18 || !shot.terrain.canStand(p) || !shot.terrain.inView(p) || !free(p, for: b) || taken(p, for: b) {
+                continue
+            }
+            let s = d.len + 0.04 * abs(wrapPi(heading(d) - b.yaw))
+            if s < bs {
+                bs = s
+                best = (p, heading(d))
+            }
+        }
+        return best
     }
     /// Whether another bird is already on its way to this place.
     private func taken(_ p: F2, for b: Bird) -> Bool {
@@ -354,6 +417,10 @@ final class Stage {
                 case .dance: return Await(8) { d.over }
                 }
             }
+        }
+        if bathIn < 0, (b.cooldown["bath"] ?? 0) <= 0, g.chance(0.4 * (b.variety.taste["bathe"] ?? 1)), let a = bathe(b) {
+            bathIn = g.r(28, 50)
+            return a
         }
         if (b.cooldown["rest"] ?? 0) <= 0, g.chance(0.18), let o = napping(near: b), let a = snuggle(b, o) { return a }
         if duoIn < 0, birds.filter({ $0.duo?.leader === $0 }).count < birds.count / 2, let o = partner(for: b) {

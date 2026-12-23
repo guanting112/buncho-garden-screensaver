@@ -30,7 +30,7 @@ Three gardens take turns, about a minute and a half each.
 |---|---|---|
 | Moss garden | Autumn | Stepping stones, a stone lantern, a bamboo fence, red maples and a falling leaf now and then |
 | Dry garden | Spring | Raked gravel, standing stones, an earthen wall, cherry blossom and drifting petals |
-| Water basin | Early summer | A stone basin fed by a dripping bamboo spout, a bamboo grove and green maples; the birds come here to drink |
+| Water basin | Early summer | A stone basin fed by a dripping bamboo spout, a bamboo grove and green maples; the birds come here to drink and bathe |
 
 ## The birds
 
@@ -41,7 +41,7 @@ Three gardens take turns, about a minute and a half each.
 | Sakura | Black head, white cheeks, grey back, wine-pink belly, a few white feathers on the breast and forehead | Lively, always hopping and pecking, dances too |
 | Cream | Beige head and tail, pale cream body, red eyes | Fond of naps |
 
-They hop, look around, preen, stretch, peck, shake their feathers, wipe their bills on the stone, sing, dance, preen each other, drink and doze. When one of them settles down for a nap, the others often come over and huddle up in a row. What happens next depends on each bird's character and mood, so no two sessions are the same.
+They hop, look around, preen, stretch, peck, shake their feathers, wipe their bills on the stone, sing, dance, preen each other, drink, bathe and doze. When one of them settles down for a nap, the others often come over and huddle up in a row. In the water basin one of them soon hops in for a bath: it ducks its head, splashes with its wings, shakes itself dry on the rim and stays damp for a while. What happens next depends on each bird's character and mood, so no two sessions are the same.
 
 ## Requirements
 
@@ -108,7 +108,7 @@ A preview app plays the screen saver in a window. `./build.sh` creates it as `bu
 
 - **Gardens** are rendered ahead of time by a path tracer that uses Metal ray tracing. Moss, gravel and bamboo leaves are real geometry. Skylight and sunlight are stored as separate layers together with depth, terrain and the shade of the canopy, so sunlight, tree shadows, haze and depth of field are still computed live.
 - **Birds** are drawn in real time. Each one has about 24,000 individual feathers that catch the light, fluff up and shake. All four varieties share one skeleton and one set of feathers; a shader works out the markings from the position of each feather. A behavior system drives posture, gait and gaze, places the feet on the actual ground and steers the birds around each other.
-- **Water** is a live simulation of the wave equation. Falling drops and drinking birds make ripples.
+- **Water** is a live simulation of the wave equation. Falling drops and drinking or bathing birds make ripples, and wet feathers turn darker, shiny and stringy until they dry.
 - **GPU load** is kept in check by adjusting the internal resolution, with one budget shared by all displays. Whatever you choose, the frame rate drops to 30 fps in Low Power Mode, when the machine is hot, or when the GPU stays overloaded.
 
 Measured on an M2 Pro with a 16-core GPU:
@@ -130,6 +130,9 @@ Measured on an M2 Pro with a 16-core GPU:
 
 # a picture of the silver bird drinking (act0 = white, act1 = silver, act2 = sakura, act3 = cream)
 ./build/snapshot --shot water --t 10 --act1 drink --out /tmp/water.png
+
+# the white bird takes a bath
+./build/snapshot --shot water --seed 6 --t 59 --out /tmp/bath.png
 
 # what the birds do in 200 seconds, and whether they ever bump into each other
 ./build/snapshot --shot moss --stats 200

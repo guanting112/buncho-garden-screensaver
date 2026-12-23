@@ -179,6 +179,26 @@ static float sunShadow(float3 p, float3 n, constant Frame& f, depth2d<float> sm,
     return s / 12;
 }
 
+static float3 envL(texture2d<float> env, float3 r, float lod) {
+    float2 u = float2(atan2(r.x, -r.z) / 6.2831853 + 0.5, acos(clamp(r.y, -1.0, 1.0)) / M_PI_F);
+    return env.sample(envS, u, level(lod)).rgb;
+}
+static float ggx(float nh, float a) {
+    float a2 = a * a, d = nh * nh * (a2 - 1) + 1;
+    return a2 / (M_PI_F * d * d);
+}
+
+/// Water between the barbs lets less light out again, so wet feathers are darker, dark ones more so than pale ones.
+static float3 soaked(float3 alb, float wet) { return alb * mix(float3(1), 0.32 + 0.36 * alb, wet); }
+/// The film of water on wet feathers: the sun and the surroundings mirrored in small, uneven patches.
+static float3 wetShine(float3 wp, float3 n, float3 v, float wet, float sun, float occ, constant Frame& f, texture2d<float> env) {
+    float3 l = f.sunDir.xyz, h = normalize(l + v);
+    float F = 0.02 + 0.98 * pow(1 - saturate(dot(n, v)), 5.0);
+    float3 c = f.sunCol.rgb * f.misc.x * sun * saturate(dot(n, l)) * ggx(saturate(dot(n, h)), 0.10) * 0.015;
+    c += envL(env, reflect(-v, n), 2.5) * f.misc.y * F * occ;
+    return c * wet;
+}
+
 struct BirdFrag {
     float4 c [[color(0)]];
     float2 d [[color(1)]];
@@ -222,12 +242,13 @@ struct FeatherOut {
     float lay [[flat]];
     float seed [[flat]];
     float kind [[flat]];
+    float wet [[flat]];
     float sun, occ;
 };
 constant int CROWS = 6;
 
 static void contourPoint(ContourG f, constant Bird& B, const device Bone* bones, float s, float x, float t, float pull, bool neck,
-    thread float3& wp, thread float3& wn, thread float3& ns, thread float3& wt, thread float3& rest) {
+    float wet, thread float3& wp, thread float3& wn, thread float3& ns, thread float3& wt, thread float3& rest) {
     float3 n = f.n, tg = f.t, b = cross(n, tg);
     float L = f.len * (1 - 0.45 * smoothstep(0.04, 0.28, -pull)), flat = smoothstep(0.02, 0.22, abs(pull));
     float folded = 1 - smoothstep(0.02, 0.4, f.p.z > 0 ? B.wingR[0].w : B.wingL[0].w), un = max(f.under, 0.0) * folded,
@@ -242,6 +263,12 @@ static void contourPoint(ContourG f, constant Bird& B, const device Bone* bones,
     float puff = fl * (0.26 + 0.12 * f.soft) * (1 - 0.6 * f.region) - un * 0.24 + ov * (0.27 + 0.08 * f.soft);
     float3 p = float3(f.p) + n * puff + tg * (L * s * ct) + n * (L * s * st);
     float w = f.wid * (0.5 + 0.10 * flat) * mix(0.55, 1.0, smoothstep(0.0, 0.5, s));
+    if (wet > 0) { // water draws the tips of neighbouring feathers together into strands
+        float cell = mix(0.62, 0.34, f.region);
+        float3 c = (floor(float3(f.p) / cell + 0.5 * f.p.y) + 0.5 - 0.5 * f.p.y) * cell - float3(f.p);
+        p += (b * dot(c, b) * 0.95 + n * (0.10 * hash31(floor(float3(f.p) / cell)) - 0.04) * f.len) * (wet * s * s);
+        w *= 1 - 0.55 * wet * s;
+    }
     p += b * x * w - n * x * x * w * 0.22;
     float3 nn = normalize(n * cos(th - 0.10 * s) - tg * sin(th - 0.10 * s) * 1.1 + b * x * 0.42);
     // on the stretched side of a bend every point follows the skin below it, so feathers wrap around it instead of standing off
@@ -300,7 +327,8 @@ static float sunShadowV(float3 p, float3 n, constant Frame& f, depth2d<float> sm
 // ---------------------------------------------------------------- culling and per-feather light
 struct FVis {
     uint idx;
-    float sunA, sunB, occ;
+    float sunA, sunB;
+    half occ, wet;
     half4 colA, colB;
 };
 struct DrawArgs {
@@ -336,7 +364,10 @@ kernel void cullFeathers(uint id [[thread_position_in_grid]], const device Conto
     float go = goboAt(wp, f, gobo);
     o.sunA = go * sunShadowV(pa, n, f, sm, 0.0018, 0.0024);
     o.sunB = go * sunShadowV(pb, n, f, sm, 0.0018, 0.0024);
-    o.occ = sphereOcc(B.occ, 8, wp + n * 0.004, n);
+    o.occ = half(sphereOcc(B.occ, 8, wp + n * 0.004, n));
+    // wet through below, in patches while it dries
+    float wb = B.params.y;
+    o.wet = wb > 0 ? half(saturate(wb * 1.7 - 0.7 * vnoise3(r0 * 1.1) - 0.25 * smoothstep(3.5, 7.5, r0.y) * (1 - wb))) : 0.0h;
     float3 mid = plumage(r0 + t * g.len * 0.6, B.params.w, g.seed);
     o.colA = half4(half3(mix(mid, plumage(r0 + t * g.len * 0.35, B.params.w, g.seed), 0.65)),
         half(neckStretch(bones, g.bones, g.weights, g.p, t)));
@@ -344,14 +375,15 @@ kernel void cullFeathers(uint id [[thread_position_in_grid]], const device Conto
     out[atomic_fetch_add_explicit(&args.instances, 1, memory_order_relaxed)] = o;
 }
 
-vertex FeatherOut contourVS(uint vid [[vertex_id]], uint iid [[instance_id]], const device ContourG* F [[buffer(0)]],
-    constant Bird& B [[buffer(1)]], const device Bone* bones [[buffer(2)]], constant Frame& fr [[buffer(3)]],
-    const device FVis* vis [[buffer(4)]]) {
+// Feathers have a second set of shaders for wet birds, so that the dry ones cost nothing extra.
+static FeatherOut contourVertex(bool wetBird, uint vid, uint iid, const device ContourG* F, constant Bird& B,
+    const device Bone* bones, constant Frame& fr, const device FVis* vis) {
     FVis k = vis[iid];
     ContourG f = F[k.idx];
     float s = float(vid / 3) / float(CROWS - 1), x = float(vid % 3) - 1;
     FeatherOut o;
-    contourPoint(f, B, bones, s, x, fr.eye.w, k.colA.w, k.colB.w > 0.5, o.wp, o.n, o.ns, o.tan, o.rest);
+    o.wet = wetBird ? float(k.wet) : 0;
+    contourPoint(f, B, bones, s, x, fr.eye.w, k.colA.w, k.colB.w > 0.5, o.wet, o.wp, o.n, o.ns, o.tan, o.rest);
     float u = saturate((s - 0.35) / 0.57);
     o.pos = fr.viewProj * float4(o.wp, 1);
     o.uv = float2(x, s);
@@ -364,9 +396,18 @@ vertex FeatherOut contourVS(uint vid [[vertex_id]], uint iid [[instance_id]], co
     o.kind = f.region;
     return o;
 }
-fragment BirdFrag contourFS(FeatherOut i [[stage_in]], constant Bird& B [[buffer(1)]], constant Frame& f [[buffer(3)]],
-    texture2d_array<float> tex [[texture(0)]], depth2d<float> sm [[texture(1)]], texture2d<float> gobo [[texture(2)]],
-    texture2d<float> env [[texture(3)]], texture2d<float> dep [[texture(4)]]) {
+vertex FeatherOut contourVS(uint vid [[vertex_id]], uint iid [[instance_id]], const device ContourG* F [[buffer(0)]],
+    constant Bird& B [[buffer(1)]], const device Bone* bones [[buffer(2)]], constant Frame& fr [[buffer(3)]],
+    const device FVis* vis [[buffer(4)]]) {
+    return contourVertex(false, vid, iid, F, B, bones, fr, vis);
+}
+vertex FeatherOut contourWetVS(uint vid [[vertex_id]], uint iid [[instance_id]], const device ContourG* F [[buffer(0)]],
+    constant Bird& B [[buffer(1)]], const device Bone* bones [[buffer(2)]], constant Frame& fr [[buffer(3)]],
+    const device FVis* vis [[buffer(4)]]) {
+    return contourVertex(true, vid, iid, F, B, bones, fr, vis);
+}
+static BirdFrag contourFragment(bool wetBird, FeatherOut i, constant Bird& B, constant Frame& f, texture2d_array<float> tex,
+    texture2d<float> env, texture2d<float> dep) {
     constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear, max_anisotropy(2));
     float2 uv = float2(i.uv.x * 0.5 + 0.5, i.uv.y);
     float4 t = tex.sample(s, uv, uint(i.lay));
@@ -397,10 +438,19 @@ fragment BirdFrag contourFS(FeatherOut i [[stage_in]], constant Bird& B [[buffer
     float3 alb = i.col * tone * mix(0.97, 1.0, contact);
     float edge = smoothstep(0.75, 1.0, i.uv.y);
     if (B.params.w > 0.5) alb *= mix(1.03, 0.93, edge * (1 - i.kind));
-    float wet = B.params.y;
-    alb *= mix(1.0, 0.62, wet);
+    if (wetBird) alb = soaked(alb, i.wet);
     float thin = mix(0.35, 1.0, 1 - t.a);
-    return emit(shadePlume(i.wp, n, ns, tg, v, alb, ao, thin, i.sun, i.occ, f, B), a, i.wp, f);
+    float3 c = shadePlume(i.wp, n, ns, tg, v, alb, ao, thin, i.sun, i.occ, f, B);
+    if (wetBird) c += wetShine(i.wp, normalize(n + 0.5 * (n - ns)), v, i.wet, i.sun, i.occ * ao, f, env);
+    return emit(c, a, i.wp, f);
+}
+fragment BirdFrag contourFS(FeatherOut i [[stage_in]], constant Bird& B [[buffer(1)]], constant Frame& f [[buffer(3)]],
+    texture2d_array<float> tex [[texture(0)]], texture2d<float> env [[texture(3)]], texture2d<float> dep [[texture(4)]]) {
+    return contourFragment(false, i, B, f, tex, env, dep);
+}
+fragment BirdFrag contourWetFS(FeatherOut i [[stage_in]], constant Bird& B [[buffer(1)]], constant Frame& f [[buffer(3)]],
+    texture2d_array<float> tex [[texture(0)]], texture2d<float> env [[texture(3)]], texture2d<float> dep [[texture(4)]]) {
+    return contourFragment(true, i, B, f, tex, env, dep);
 }
 
 // ---------------------------------------------------------------- flight feathers
@@ -467,7 +517,7 @@ constant int QCOLS = 5;
 vertex FeatherOut quillVS(uint vid [[vertex_id]], uint iid [[instance_id]], const device QuillG* Q [[buffer(0)]],
     constant Bird& B [[buffer(1)]], const device Bone* bones [[buffer(2)]], constant Frame& fr [[buffer(3)]],
     texture2d<float> bedP [[texture(0)]], texture2d<float> bedN [[texture(1)]], depth2d<float> sm [[texture(2)]],
-    texture2d<float> gobo [[texture(3)]]) {
+    texture2d<float> gobo [[texture(3)]]) { // the same for wet birds
     QuillG q = Q[iid];
     int r = int(vid) / QCOLS, c = int(vid) % QCOLS;
     float s = float(r) / float(QROWS - 1), x = float(c) / float(QCOLS - 1) * 2 - 1;
@@ -512,6 +562,7 @@ vertex FeatherOut quillVS(uint vid [[vertex_id]], uint iid [[instance_id]], cons
     o.lay = q.a.x;
     o.seed = q.d.x;
     o.kind = kind;
+    o.wet = saturate(B.params.y * 1.3 - 0.3 * q.d.x);
     float3 v = normalize(fr.eye.xyz - o.wp), nf = o.n;
     bool lit = dot(nf, fr.sunDir.xyz) > 0;
     o.sun = goboAt(o.wp, fr, gobo) * sunShadowV(o.wp, lit ? nf : fr.sunDir.xyz, fr, sm, lit ? 0.0016 : 0.004, 0.0013);
@@ -519,9 +570,8 @@ vertex FeatherOut quillVS(uint vid [[vertex_id]], uint iid [[instance_id]], cons
     (void)v;
     return o;
 }
-fragment BirdFrag quillFS(FeatherOut i [[stage_in]], bool ff [[front_facing]], constant Bird& B [[buffer(1)]],
-    constant Frame& f [[buffer(3)]], texture2d_array<float> tex [[texture(0)]], depth2d<float> sm [[texture(1)]],
-    texture2d<float> gobo [[texture(2)]], texture2d<float> env [[texture(3)]], texture2d<float> dep [[texture(4)]]) {
+static BirdFrag quillFragment(bool wetBird, FeatherOut i, constant Bird& B, constant Frame& f, texture2d_array<float> tex,
+    texture2d<float> env, texture2d<float> dep) {
     float x = i.uv.x, s = i.uv.y, L = i.lay, W = i.rest.z, k = i.kind;
     bool flight = k < 2.5 || k > 8.5, small = k > 3.5 && k < 8.5;
     // outline: tapered base, rounded tip (blunter for tertials, coverts and tail)
@@ -576,18 +626,27 @@ fragment BirdFrag quillFS(FeatherOut i [[stage_in]], bool ff [[front_facing]], c
     } else
         alb = mix(alb, float3(0.80, 0.76, 0.69), rach * (small ? 0.08 : 0.45));
     if (backS || (k > 7.5 && k < 8.5)) alb = mix(alb, sqrt(alb) * 0.9, k > 8.5 ? 0.12 : 0.35); // undersides are paler
-    alb *= mix(1.0, 0.6, B.params.y);
+    if (wetBird) alb = soaked(alb, i.wet);
     // soft contact shadows from the feather lying on top
     float cover = small ? mix(0.74, 1.0, smoothstep(0.15, 0.80, s)) : mix(0.74, 1.0, smoothstep(0.05, 0.50, s));
     cover *= mix(small ? 0.86 : 0.72, 1.0, smoothstep(-1.0, -0.45, x)) * mix(0.90, 1.0, 1 - smoothstep(0.80, 1.0, abs(x)));
     cover = mix(cover, 1.0, 0.55 * smoothstep(0.32, 0.72, i.col.g)); // pale vanes pass light on
     float thin = flight ? 0.55 : 0.4;
     float3 c = shadePlume(i.wp, ng, n, tg, v, alb, cover, thin, i.sun, i.occ, f, B);
+    if (wetBird) c += wetShine(i.wp, ng, v, i.wet * 0.7, i.sun, i.occ, f, env);
     // open wings glow when the sun is behind them
     float3 l = f.sunDir.xyz;
     float tr = saturate(-dot(n, l));
     if (tr > 0) c += alb * sqrt(alb) * f.sunCol.rgb * f.misc.x * i.sun * tr * 0.62 / M_PI_F;
     return emit(c, a, i.wp, f);
+}
+fragment BirdFrag quillFS(FeatherOut i [[stage_in]], constant Bird& B [[buffer(1)]], constant Frame& f [[buffer(3)]],
+    texture2d_array<float> tex [[texture(0)]], texture2d<float> env [[texture(3)]], texture2d<float> dep [[texture(4)]]) {
+    return quillFragment(false, i, B, f, tex, env, dep);
+}
+fragment BirdFrag quillWetFS(FeatherOut i [[stage_in]], constant Bird& B [[buffer(1)]], constant Frame& f [[buffer(3)]],
+    texture2d_array<float> tex [[texture(0)]], texture2d<float> env [[texture(3)]], texture2d<float> dep [[texture(4)]]) {
+    return quillFragment(true, i, B, f, tex, env, dep);
 }
 
 // ---------------------------------------------------------------- solid parts: under-plumage, bill, legs, eyes
@@ -642,14 +701,6 @@ vertex SolidOut solidVS(uint vid [[vertex_id]], const device SolidG* V [[buffer(
     }
     return o;
 }
-static float3 envL(texture2d<float> env, float3 r, float lod) {
-    float2 u = float2(atan2(r.x, -r.z) / 6.2831853 + 0.5, acos(clamp(r.y, -1.0, 1.0)) / M_PI_F);
-    return env.sample(envS, u, level(lod)).rgb;
-}
-static float ggx(float nh, float a) {
-    float a2 = a * a, d = nh * nh * (a2 - 1) + 1;
-    return a2 / (M_PI_F * d * d);
-}
 /// Waxy keratin and skin: wrapped diffuse with a red-shifted terminator plus a dielectric highlight.
 static float3 shadeSkin(float3 wp, float3 n, float3 ng, float3 v, float3 alb, float3 sss, float rough, float specK,
     constant Frame& f, constant Bird& B, depth2d<float> sm, texture2d<float> gobo, texture2d<float> env, float2 px, float ao) {
@@ -692,7 +743,7 @@ fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]
     SkinLook s;
     switch (i.mat) {
     case 0: { // dense down below the feather tips
-        float3 alb = plumage(p, B.params.w, 0.5) * mix(1.0, 0.6, B.params.y);
+        float3 alb = soaked(plumage(p, B.params.w, 0.5), B.params.y);
         float k = vnoise3(p * 26) - 0.5;
         n = normalize(
             n + mix(0.30, 0.05, smoothstep(7.4, 8.4, p.y)) * float3(k, vnoise3(p * 26 + 7) - 0.5, vnoise3(p * 26 + 13) - 0.5));

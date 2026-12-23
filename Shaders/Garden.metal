@@ -61,6 +61,7 @@ fragment float4 plateFS(FS i [[stage_in]], constant Frame& f [[buffer(3)]], cons
     float z = f.sh[0].w / max(dep.sample(plateN, uv).r, 1e-4);
     float3 ray = plateRay(uv, f), p = f.eye.xyz + ray * z;
     float3 mirror = 0;
+    float4 under = 0; // the part of a bathing bird that is in the water
     bool wet = w.c.w > 0 && abs(p.y - w.c.y) < 0.0035 && length(p.xz - w.c.xz) < w.c.w;
     if (wet) { // the plate shows what lies under the water; ripples bend it, and the reflection comes on top
         p = f.eye.xyz + ray * ((w.c.y - f.eye.y) / ray.y);
@@ -74,6 +75,7 @@ fragment float4 plateFS(FS i [[stage_in]], constant Frame& f [[buffer(3)]], cons
         mirror = waterMirror(p, r, f, w, occ, env) * F * edge;
         float g = goboAt(p, f, gobo) * f.misc.x;
         mirror += f.sunCol.rgb * g * F * 55 * smoothstep(0.9972, 0.9996, dot(r, f.sunDir.xyz)) * edge;
+        under = birdsAlong(p, refract(-v, n, 0.75), f, w, occ, false) * float4(0.50, 0.58, 0.46, 0.8 * edge);
         float3 b = p + float3(-s.x, 0, -s.y) * 0.020 * edge - f.eye.xyz;
         float bz = dot(b, f.fwd.xyz);
         uv = float2(dot(b, f.right.xyz) / (bz * f.right.w) * 0.5 + 0.5, 0.5 - dot(b, f.up.xyz) / (bz * f.up.w) * 0.5);
@@ -102,7 +104,7 @@ fragment float4 plateFS(FS i [[stage_in]], constant Frame& f [[buffer(3)]], cons
     if (wet) {
         ao = mix(ao, 1.0, 0.6);
     }
-    float3 c = A * f.misc.y * mix(1.0, ao, 0.92) + S * f.misc.x * g * sh + mirror;
+    float3 c = mix(A * f.misc.y * mix(1.0, ao, 0.92) + S * f.misc.x * g * sh, under.rgb, under.a) + mirror;
     float hz = 1 - exp(-max(z - 1.0, 0.0) * f.focus.w);
     c = mix(c, (f.sh[0].rgb * 0.2821 * 0.9 + f.sunCol.rgb * 0.035 * f.misc.x), hz);
     c += shaft.sample(plateS, i.uv).rgb * min(z, 5.0);
