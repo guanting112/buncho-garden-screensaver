@@ -6,7 +6,7 @@ struct Stance {
     var lift: Float = -0.30, shift = F2.zero, pitch: Float = 0, roll: Float = 0, twist: Float = 0
     var head = F3.zero, fluff: Float = 0.10, headFluff: Float = 0.06, lids: Float = 0, jaw: Float = 0
     var wR = WingPose(), wL = WingPose(), tailPitch: Float = 0, tailYaw: Float = 0, tailRoll: Float = 0, tailSpread: Float = 0.04
-    var speed: Float = 1, headSpeed: Float = 1, shake: Float = 0, look = true
+    var speed: Float = 1, headSpeed: Float = 1, shake: Float = 0, flap: Float = 0, look = true
 }
 
 final class Bird {
@@ -30,6 +30,10 @@ final class Bird {
     private var blink: Float = 1, nextBlink: Float = 2
     var act: Act?, alert: Float = 0.5, sleepy: Float = 0, cooldown: [String: Float] = [:], last = ""
     var rigidLift: Float?  // hops drive the body height directly while pushing off
+    /// How wet the plumage is, 0...1. Shaking throws water off, the rest dries slowly.
+    var wet: Float = 0
+    private var beat = 0
+    static let beats: Float = 11  // strokes per second when the wings beat the water
     private var t: Float = 0
 
     init(_ i: Int, _ v: Variety, at p: F2, yaw: Float, stage: Stage, seed: UInt64) {
@@ -54,7 +58,7 @@ final class Bird {
     func footing(_ p: F2, _ yaw: Float) -> ([F3], [Float]) {
         var f: [F3] = [], a: [Float] = []
         for s in [Float(1), -1] {
-            let o = p + toWorld(F2(0.0030 + g.s() * 0.0016, s * (0.0098 + g.s() * 0.0010)), yaw), h = stage.shot.terrain.height(o)
+            let o = p + toWorld(F2(0.0030 + g.s() * 0.0016, s * (0.0098 + g.s() * 0.0010)), yaw), h = stage.ground(o)
             f.append(F3(o.x, h + 0.00155, o.y))
             a.append(yaw + g.s() * 0.10 - s * 0.05)
         }
@@ -178,6 +182,7 @@ final class Bird {
             }
         }
         if act == nil { act = stage.choose(self) }
+        if let w = stage.water { splash(w, dt) }
         if T.look {
             hold -= dt
             if hold <= 0 { scan() }
@@ -236,6 +241,32 @@ final class Bird {
             heldHead = c
         }
     }
+    /// Water the bird stirs up, picks up and loses again.
+    private func splash(_ w: WaterSystem, _ dt: Float) {
+        if T.flap > 0.15 && Int(t * Self.beats) != beat {  // both wings hit the water
+            beat = Int(t * Self.beats)
+            for s in [Float(1), -1] {
+                let out = toWorld(F2(g.r(-0.35, 0.25), s), yaw), p = pos + toWorld(F2(g.r(-0.020, 0.012), s * 0.042), yaw)
+                w.disturb(p, g.r(0.00010, 0.00020) * T.flap, radius: g.r(0.006, 0.010), freq: 9)
+                w.fling(
+                    F3(p.x, w.level + 0.004, p.y), Int(g.r(12, 46) * T.flap), F3(out.x * 0.42, g.r(0.65, 1.25), out.y * 0.42),
+                    loose: 0.50, size: 0.018)
+            }
+            wet = min(1, wet + 0.03)
+        }
+        if wet <= 0 { return }
+        if T.shake > 0.2 {
+            for _ in 0..<Int(190 * wet * T.shake * dt + g.f()) {
+                let a = g.f() * TAU, d = toWorld(F2(0, cos(a)), yaw), v = F3(d.x, sin(a), d.y), l = along(yaw) * (0.030 * g.s())
+                w.fling(
+                    F3(pos.x + l.x, y + 0.050, pos.y + l.y) + v * 0.024, 1, v * g.r(0.4, 1.0) + F3(0, 0.25, 0), loose: 0.25)
+            }
+            wet -= dt * 0.20 * T.shake
+        } else if wet > 0.4 && g.chance(dt * 2 * wet) {  // drips from the belly
+            w.fling(F3(pos.x, y + 0.024, pos.y), 1, .zero, loose: 0.03, size: 0.02)
+        }
+        wet = max(0, wet - dt * (0.004 + 0.008 * wet))
+    }
     private func carriedHead() -> F3 {
         let p = basePose(), B = BirdRig.bodyLocal(p)
         return BirdRig.headingMatrix(p).point(B.point(BirdShape.headPivot))
@@ -270,6 +301,7 @@ final class Bird {
         p.headFluff = max(hfluff.x, 0)
         p.jaw = max(T.jaw, 0)
         p.shake = T.shake
+        p.wet = wet
         let b = blink < 0.045 ? blink / 0.045 : max(0, 1 - (blink - 0.045 - 0.03) / 0.075), lid = max(b, T.lids)
         p.blinkR = sat(lid)
         p.blinkL = sat(lid)
@@ -283,7 +315,7 @@ final class Bird {
         do {  // keep the tail tip off the ground
             let B = BirdRig.headingMatrix(p) * BirdRig.bodyLocal(p), root = B.point(BirdShape.tailPivot),
                 tip = B.point(BirdShape.tailPivot + Quat(F3(0, 0, 1), -p.tailPitch).act(F3(-4.6, -2.1, 0))),
-                h = stage.shot.terrain.height(F2(tip.x, tip.z)) + 0.0035, gap = h - tip.y
+                h = stage.ground(F2(tip.x, tip.z)) + 0.0035, gap = h - tip.y
             if gap > -0.004 && root.y > h - 0.02 { p.tailPitch += asin(clampf((gap + 0.004) / 0.050, 0, 0.8)) }
         }
         p.tailRoll = tr.x
@@ -296,6 +328,17 @@ final class Bird {
             p.tailRoll += a * 0.35 * sin(ph - 1.9)
             p.twist += a * 0.05 * sin(ph + 0.8)
         }
+        if T.flap > 0 {
+            let a = T.flap, ph = t * TAU * Self.beats
+            for k in [\BirdPose.wingR, \BirdPose.wingL] {
+                p[keyPath: k].open += a * (0.34 + 0.10 * cos(ph))
+                p[keyPath: k].elev += a * (0.25 + 0.62 * sin(ph))
+            }
+            p.lift += a * 0.10 * sin(ph)
+            p.roll += a * 0.13 * sin(ph * 0.5)
+            p.headRoll -= a * 0.08 * sin(ph * 0.5)
+            p.tailYaw += a * 0.28 * sin(ph * 0.5 + 0.9)
+        }
         p.footR = feet[0]
         p.footL = feet[1]
         p.footYawR = wrapPi(footYaw[0] - yaw)
@@ -305,7 +348,7 @@ final class Bird {
         p.curlR = curl[0]
         p.curlL = curl[1]
         p.ground = min(feet[0].y, feet[1].y, y)
-        if airborne { p.ground = stage.shot.terrain.height(pos) }
+        if airborne { p.ground = stage.ground(pos) }
         return p
     }
 }

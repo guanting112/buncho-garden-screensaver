@@ -45,7 +45,7 @@ final class Engine {
     let S: Shared, dev: MTLDevice, birds: BirdRenderer
     private(set) var shot: ShotAssets, stage: Stage
     private let pPlate, pShaft, pDown, pDof, pComp, pBD, pBU, pLeaf, pMote, pDrop: MTLRenderPipelineState
-    private let ripples: Ripples
+    private let ripples: Ripples, dropBuf: MTLBuffer
     private var pFinal: MTLRenderPipelineState
     let outFormat: MTLPixelFormat
     private let shadow: MTLTexture
@@ -99,8 +99,10 @@ final class Engine {
         pFinal = try p("finalFS", outFormat)
         pLeaf = try p("leafFS", .rgba16Float, vs: "leafVS")
         pMote = try p("moteFS", .rg11b10Float, vs: "moteVS", add: true)
-        pDrop = try p("dropFS", .rgba16Float, vs: "dropVS")
+        pDrop = try p("dropFS", .rg11b10Float, vs: "dropVS")
         ripples = try Ripples(dev: dev, lib: lib)
+        dropBuf = dev.makeBuffer(
+            length: BirdRenderer.inFlight * (WaterSystem.maxDrops + 8) * MemoryLayout<DropU>.stride, options: .storageModeShared)!
         let sd = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .depth32Float, width: Self.shadowRes, height: Self.shadowRes, mipmapped: false)
         sd.usage = [.renderTarget, .shaderRead]
@@ -303,15 +305,6 @@ final class Engine {
                     e.setVertexBytes(&lv, length: c * MemoryLayout<LeafU>.stride, index: 0)
                     e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6 * 36, instanceCount: c)
                 }
-                if let w = self.stage.water {
-                    var dv = w.dropsGPU
-                    if dv.isEmpty { return }
-                    let c = min(dv.count, 100)
-                    e.setRenderPipelineState(self.pDrop)
-                    e.setVertexBytes(&f, length: fl, index: 3)
-                    e.setVertexBytes(&dv, length: c * MemoryLayout<DropU>.stride, index: 0)
-                    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: c)
-                }
             }
             pass("down", half0, pDown, [plateT], tri)
             swap(&dofA, &dofB)
@@ -372,6 +365,17 @@ final class Engine {
         pass("comp", compT, pComp, [plateT, dofA, birdT, birdZ]) { e in
             rect.withUnsafeBytes { e.setFragmentBytes($0.baseAddress!, length: $0.count, index: 5) }
             e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            if let dv = self.stage.water?.dropsGPU, !dv.isEmpty {
+                let st = MemoryLayout<DropU>.stride, room = WaterSystem.maxDrops + 8, c = min(dv.count, room),
+                    at = self.slot * room * st
+                dv.withUnsafeBytes { (self.dropBuf.contents() + at).copyMemory(from: $0.baseAddress!, byteCount: c * st) }
+                e.setRenderPipelineState(self.pDrop)
+                e.setVertexBytes(&f, length: fl, index: 3)
+                e.setVertexBuffer(self.dropBuf, offset: at, index: 0)
+                e.setFragmentTexture(self.shot.depth, index: 4)
+                e.setFragmentTexture(self.shot.env, index: 7)
+                e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: c)
+            }
             if self.fx {
                 e.setRenderPipelineState(self.pMote)
                 e.setVertexBytes(&f, length: fl, index: 3)

@@ -9,7 +9,8 @@ final class BirdRenderer {
     var contour: MTLBuffer, contourCount: Int, quill: MTLBuffer, quillCount: Int
     var cIdx: MTLBuffer, cIdxCount: Int, qIdx: MTLBuffer, qIdxCount: Int
     var bedP: MTLTexture, bedN: MTLTexture, feather: MTLTexture
-    let pSolid, pContour, pQuill, pSolidShadow, pQuillShadow: MTLRenderPipelineState
+    let pSolid, pContour, pQuill, pContourWet, pQuillWet, pSolidShadow, pQuillShadow: MTLRenderPipelineState
+    private var wet = [Bool](repeating: false, count: maxBirds * inFlight)
     let dsMain, dsShadow: MTLDepthStencilState
     static let maxBirds = 4, inFlight = 3
     var boneBuf: MTLBuffer, uniBuf: MTLBuffer, visBuf: MTLBuffer, argBuf: MTLBuffer
@@ -131,6 +132,8 @@ final class BirdRenderer {
         pSolid = try pso("solidVS", "solidFS", a2c: false, shadow: false)
         pContour = try pso("contourVS", "contourFS", a2c: true, shadow: false)
         pQuill = try pso("quillVS", "quillFS", a2c: true, shadow: false)
+        pContourWet = try pso("contourWetVS", "contourWetFS", a2c: true, shadow: false)
+        pQuillWet = try pso("quillVS", "quillWetFS", a2c: true, shadow: false)
         pSolidShadow = try pso("solidShadowVS", nil, a2c: false, shadow: true)
         pQuillShadow = try pso("quillShadowVS", "quillShadowFS", a2c: false, shadow: true)
         let a = MTLDepthStencilDescriptor()
@@ -169,6 +172,8 @@ final class BirdRenderer {
         pSolid = o.pSolid
         pContour = o.pContour
         pQuill = o.pQuill
+        pContourWet = o.pContourWet
+        pQuillWet = o.pQuillWet
         pSolidShadow = o.pSolidShadow
         pQuillShadow = o.pQuillShadow
         kCull = o.kCull
@@ -184,6 +189,7 @@ final class BirdRenderer {
         let k = slot * Self.maxBirds + i,
             bp = (boneBuf.contents() + k * boneStride).bindMemory(to: BoneU.self, capacity: Bone.count)
         for j in 0..<Bone.count { bp[j] = BoneU(solved.bones[j]) }
+        wet[k] = pose.wet > 0
         var u = BirdU()
         u.params = F4(pose.fluff, pose.wet, pose.shake, Float(variety.rawValue))
         u.lids = F4(pose.blinkR, pose.blinkL, 0, pose.ground)
@@ -256,12 +262,12 @@ final class BirdRenderer {
             e.setFragmentBuffer(uniBuf, offset: k * uniStride, index: 1)
             e.setVertexBuffer(boneBuf, offset: k * boneStride, index: 2)
             // outermost layers first so covered fragments are rejected early
-            e.setRenderPipelineState(pQuill)
+            e.setRenderPipelineState(wet[k] ? pQuillWet : pQuill)
             e.setVertexBuffer(quill, offset: 0, index: 0)
             e.drawIndexedPrimitives(
                 type: .triangle, indexCount: qIdxCount, indexType: .uint16, indexBuffer: qIdx, indexBufferOffset: 0,
                 instanceCount: quillCount)
-            e.setRenderPipelineState(pContour)
+            e.setRenderPipelineState(wet[k] ? pContourWet : pContour)
             e.setVertexBuffer(contour, offset: 0, index: 0)
             e.setVertexBuffer(visBuf, offset: i * contourCount * Self.visStride, index: 4)
             e.drawIndexedPrimitives(

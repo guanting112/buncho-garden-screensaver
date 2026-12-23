@@ -46,12 +46,15 @@ import simd
         }
         if let z = Float(opt("close", "")) { E.stage.closeUp = (Int(opt("bird", "0"))!, z) }
         skip(Double(opt("t", "2"))! - (opt("seq", "1") == "1" ? 0.75 : 0.13))
+        if let v = Float(opt("wet", "")) { for b in E.stage.birds { b.wet = v } }
         if args.contains("--log") {
             var l = [String](repeating: "", count: E.stage.birds.count)
             for k in 0..<Int(opt("log", "60"))! * 20 {
                 skip(0.05)
-                for b in E.stage.birds where (b.act?.name ?? "-") != l[b.index] {
-                    l[b.index] = b.act?.name ?? "-"
+                for b in E.stage.birds {
+                    let n = [b.act?.name, b.act?.current.name].compactMap { $0 }.joined(separator: "/")
+                    if n == l[b.index] { continue }
+                    l[b.index] = n
                     logLine(
                         String(
                             format: "%6.2f %@ %@ (%.3f %.3f)", Double(k) * 0.05, "\(b.variety)", l[b.index],

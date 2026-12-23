@@ -53,7 +53,7 @@ final class Hop: Act {
     private let p0: F2, p1: F2, y0: Float, y1: Float, a0: Float, da: Float, h: Float, tc: Float, tp: Float, ta: Float, tl: Float,
         L: Float
     private let f0: [F3], f1: [F3], fy0: [Float], fy1: [Float]
-    private var landed = false, looked = false
+    private var landed = false, looked = false, pushed = false
     let flutter: Bool
     init(_ b: Bird, to p: F2, yaw a: Float, eager: Float = 1) {
         p0 = b.pos
@@ -97,6 +97,10 @@ final class Hop: Act {
         }
         if t < tc + tp {
             let s = (t - tc) / tp
+            if !pushed {
+                pushed = true
+                b.stage.water?.plunge(p0, L > 0.05 ? 0.6 : 0.3)  // only does something in the water
+            }
             b.pos = p0 + dir * (0.5 * v * tp * s * s)
             b.yaw = a0 + da * 0.10 * s
             b.rigidLift = mix(low, 0.55, s * s * (3 - 2 * s))
@@ -146,6 +150,10 @@ final class Hop: Act {
                 b.curl[i] = 0
             }
             b.kick(lift: -26 - 260 * h, pitch: -1.2, tail: 3.2)
+            if let w = b.stage.water, w.inside(p1) {
+                w.plunge(p1, L > 0.05 ? 1 : 0.5)
+                b.wet = max(b.wet, 0.15)
+            }
         }
         b.T.lift = -0.42
         b.T.shift.x = 0.12
@@ -418,6 +426,119 @@ enum Acts {
         s.append((0.3, { b, _, _ in b.T.jaw = 0.02 }, { b, _, _ in b.saccade(yaw: b.yaw + b.g.s() * 0.5, pitch: 0, slow: 1.8) }))
         if b.g.chance(0.4) { s += wipe(b) }
         return Script("drink", rest: 16, s)
+    }
+
+    /// Stands at the edge and has a good look at the water with either eye.
+    static func consider(_ b: Bird) -> Act {
+        let q: Float = b.g.chance(0.5) ? 1 : -1
+        func look(_ s: Float, _ d: Float) -> (Float, Script.Fn, Script.Fn?) {
+            (
+                d,
+                { b, _, _ in
+                    b.T.look = false
+                    b.T.pitch = rad(-9)
+                    b.T.head = F3(0.6, 0.1, 0)
+                }, { b, _, _ in b.saccade(yaw: s * 0.55, pitch: -0.50, roll: -s * 0.40, slow: 1.2, local: true) }
+            )
+        }
+        return Script("consider", [look(q, b.g.r(0.4, 0.9)), look(-q, b.g.r(0.3, 0.7))])
+    }
+
+    /// Takes a bath: ducks the head, throws the water over its back and beats it up with the wings, again and again.
+    static func bathe(_ b: Bird, _ w: WaterSystem) -> Act {
+        /// Stands in the water, or lies in it up to the wings with k = 1.
+        func soak(_ b: Bird, _ k: Float) {
+            b.T.look = false
+            b.T.speed = 1.3
+            b.T.lift = mix(-0.2, -1.85, k)
+            b.T.pitch = -0.20 * k
+            b.T.fluff = mix(0.15, 0.50, k)
+            b.T.headFluff = 0.25 * k
+            b.T.tailSpread = 0.45 * k
+            b.T.tailPitch = 0.16 * k
+        }
+        func duck(_ b: Bird, _ k: Float) {
+            soak(b, 0.75 * k)
+            b.T.pitch = rad(-30) * k
+            b.T.head = F3(1.0, -2.3, 0) * k
+            b.T.lids = k
+        }
+        var s: [(Float, Script.Fn, Script.Fn?)] = [
+            (
+                b.g.r(0.6, 1.3),
+                { b, _, _ in
+                    b.T.lift = 0
+                    b.T.head.y = 0.6
+                }, nil
+            )
+        ]
+        for _ in 0..<(4 + b.g.i(2)) {
+            for _ in 0..<(1 + b.g.i(3)) {
+                s.append(
+                    (
+                        0.19,
+                        { b, u, _ in
+                            b.T.headSpeed = 1.3
+                            duck(b, sstep(0, 0.9, u))
+                        }, { b, _, _ in b.saccade(yaw: b.g.s() * 0.2, pitch: rad(-54), slow: 1.7, local: true) }
+                    ))
+                var next: Float = 0
+                s.append(
+                    (
+                        b.g.r(0.20, 0.42),
+                        { b, _, q in
+                            duck(b, 1)
+                            b.T.headSpeed = 2.4
+                            b.T.head.z = 1.1 * sin(q * 38)
+                            if q >= next {
+                                next = q + 0.09
+                                let p = BirdRig.solve(b.output()).beakTip
+                                w.disturb(F2(p.x, p.z), 0.00013, radius: 0.006, freq: 9)
+                                w.fling(F3(p.x, w.level + 0.002, p.z), 3, F3(0, 0.45, 0), loose: 0.35)
+                            }
+                        }, nil
+                    ))
+                s.append(  // up again, and the water runs over the back
+                    (
+                        0.20,
+                        { b, u, _ in
+                            soak(b, 0.9)
+                            b.T.headSpeed = 2.2
+                            b.T.pitch = mix(-0.25, 0.14, u)
+                            b.T.head = F3(-0.35, 0.35, 0)
+                            b.T.lids = 0.6
+                        },
+                        { b, _, _ in
+                            b.gp.go(0.40, 0.13)
+                            let p = BirdRig.solve(b.output()).headPos, d = along(b.yaw)
+                            w.fling(
+                                F3(p.x, max(p.y, w.level + 0.004), p.z), 34, F3(-d.x * 0.35, 0.90, -d.y * 0.35), loose: 0.45,
+                                size: 0.012)
+                            b.wet = min(1, b.wet + 0.07)
+                        }
+                    ))
+            }
+            s.append(
+                (
+                    b.g.r(0.7, 1.5),
+                    { b, u, _ in
+                        soak(b, 1)
+                        b.T.flap = sstep(0, 0.12, u) * sstep(1, 0.85, u)
+                        b.T.head = F3(-0.10, 0.25, 0)
+                        b.T.lids = 0.25
+                    }, { b, _, _ in b.saccade(yaw: b.g.s() * 0.3, pitch: 0.04, slow: 1.5, local: true) }
+                ))
+            s.append(  // gets its breath back
+                (
+                    b.g.r(0.5, 1.6),
+                    { b, _, _ in
+                        b.T.lift = -0.55
+                        b.T.fluff = 0.30
+                        b.T.head.y = 0.5
+                    }, nil
+                ))
+        }
+        return Script("bathe", s)
     }
 
     /// Wipes the bill clean on the stone, left and right.
@@ -765,6 +886,24 @@ final class Chain: Act {
             if a.isEmpty { return true }
             cur = a.removeFirst()(b)
         }
+    }
+}
+
+/// Leaves the water with one hop as soon as there is a free place on the rim.
+final class GetOut: Act {
+    private var hop: Hop?, last = false
+    init() { super.init("get out") }
+    override func tick(_ b: Bird, _ dt: Float) -> Bool {
+        t += dt
+        if let h = hop {
+            if h.tick(b, dt) { hop = nil }
+            return hop == nil && last
+        }
+        guard t > 0.3, let (p, a) = b.stage.shore(for: b) else { return false }
+        let turn = wrapPi(a - b.yaw)
+        last = abs(turn) < 1.3
+        hop = last ? Hop(b, to: p, yaw: a) : Hop(b, to: b.pos, yaw: b.yaw + clampf(turn, -1.5, 1.5))
+        return false
     }
 }
 
