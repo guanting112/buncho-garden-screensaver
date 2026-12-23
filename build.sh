@@ -3,6 +3,7 @@
 #   ./build.sh            screen saver and preview app
 #   ./build.sh saver | preview | baker | snapshot | birdlab | hosttest
 #   ./build.sh lint       checks the Swift code; needs SwiftLint (brew install swiftlint)
+#   ./build.sh shaders    checks the shaders; needs the Metal Toolchain (xcodebuild -downloadComponent MetalToolchain)
 set -e
 cd "$(dirname "$0")"
 mkdir -p build/obj
@@ -64,8 +65,26 @@ lint() {
   [[ $bad == 0 ]] || exit 1
   echo "no findings"
 }
+# Compiles all pipelines for every Apple GPU. The screen saver only does this on the user's machine, where a failure means a black screen.
+shaders() {
+  local out=build/shaders sdk=$(xcrun --sdk macosx --show-sdk-version) list=Support/pipelines.mtlp-json bad=0 f a
+  xcrun --find metal-tt >/dev/null 2>&1 || { echo "The Metal Toolchain is missing, run: xcodebuild -downloadComponent MetalToolchain" >&2; exit 1 }
+  rm -rf $out; mkdir -p $out
+  for f in Common Bird Water Garden Fx; do cat Shaders/$f.metal; echo; done > $out/all.metal # joined like in Engine.swift
+  # the list repeats the pipelines of the Swift code, so make sure that no function is left out
+  for f in $(sed -nE 's/^(vertex|fragment|kernel) +[A-Za-z0-9_]+ +([A-Za-z0-9_]+)\(.*/\2/p' $out/all.metal); do
+    grep -q "\"$f\"" $list || { echo "$f is missing in $list" >&2; bad=1 }
+  done
+  xcrun metal -w -mmacosx-version-min=$sdk $out/all.metal -o $out/all.metallib
+  local gpus=($(xcrun metal-config --native-archs-supported=macos $sdk | tr ' ' '\n' | grep '^applegpu_'))
+  [[ ${#gpus} -gt 0 ]] || { echo "found no Apple GPU to compile for" >&2; exit 1 }
+  printf '%s\n' $gpus | xargs -P $(sysctl -n hw.ncpu) -I{} zsh -c "xcrun metal-tt -arch {} -platform_version macos $sdk $sdk $out/all.metallib $list -o $out/{}.metallib >$out/{}.log 2>&1 && touch $out/{}.ok" || true
+  for a in $gpus; do [[ -f $out/$a.ok ]] || { echo "${a#applegpu_}: $(head -1 $out/$a.log)" >&2; bad=1 }; done
+  [[ $bad == 0 ]] || exit 1
+  echo "all pipelines compile for ${#gpus} GPUs:" ${gpus#applegpu_}
+}
 case "${1:-all}" in
   all) saver; preview ;;
-  baker|birdlab|snapshot|hosttest|preview|saver|lint) $1 ;;
+  baker|birdlab|snapshot|hosttest|preview|saver|lint|shaders) $1 ;;
   *) echo "unknown target: $1" >&2; exit 1 ;;
 esac
