@@ -669,6 +669,11 @@ static float3 shadeSkin(float3 wp, float3 n, float3 ng, float3 v, float3 alb, fl
     c += envL(env, reflect(-v, n), rough * 7) * f.misc.y * Fv * specK * mix(occ, 1.0, 0.2) * ao;
     return c;
 }
+/// What sets the skin-like materials apart; `shadeSkin` lights all of them.
+struct SkinLook {
+    float3 alb, sss;
+    float rough, specK, ao;
+};
 fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]], constant Frame& f [[buffer(3)]],
     depth2d<float> sm [[texture(1)]], texture2d<float> gobo [[texture(2)]], texture2d<float> env [[texture(3)]],
     texture2d<float> dep [[texture(4)]]) {
@@ -684,16 +689,16 @@ fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]
         }
     }
     float3 p = i.rest;
-    float3 c;
+    SkinLook s;
     switch (i.mat) {
     case 0: { // dense down below the feather tips
         float3 alb = plumage(p, B.params.w, 0.5) * mix(1.0, 0.6, B.params.y);
         float k = vnoise3(p * 26) - 0.5;
         n = normalize(
             n + mix(0.30, 0.05, smoothstep(7.4, 8.4, p.y)) * float3(k, vnoise3(p * 26 + 7) - 0.5, vnoise3(p * 26 + 13) - 0.5));
-        c = shadePlume(i.wp, n, ng, normalize(cross(ng, float3(0, 0, 1)) + 1e-3), v, alb * 0.97,
+        float3 c = shadePlume(i.wp, n, ng, normalize(cross(ng, float3(0, 0, 1)) + 1e-3), v, alb * 0.97,
             mix(0.84, 0.95, smoothstep(7.4, 8.4, p.y)), 0.3, i.sun, i.occ, f, B);
-        break;
+        return emit(c, vis, i.wp, f);
     }
     case 1: { // bill: deep rose at the base fading to pearly pink at tip and cutting edges
         float t = i.uv.x, up = i.extra < 0.5 ? 1.0 : 0.0, j = abs(i.uv.y * 2 - 1);
@@ -721,7 +726,7 @@ fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]
                                  vnoise3(p * float3(14, 70, 70) + 17) - 0.5) +
                       0.03 * float3(vnoise3(p * 120) - 0.5));
         float ao = mix(0.55, 1.0, smoothstep(0.0, 0.16, t));
-        c = shadeSkin(i.wp, n, ng, v, alb, float3(1.0, 0.42, 0.36), 0.36, 1.0, f, B, sm, gobo, env, i.pos.xy, ao);
+        s = {alb, float3(1.0, 0.42, 0.36), 0.36, 1.0, ao};
         break;
     }
     case 2: { // scaled legs and toes
@@ -734,13 +739,13 @@ fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]
         alb = mix(alb, srgb2lin(float3(0.93, 0.66, 0.62)), 0.35 * (1 - front));
         float3 ax = normalize(cross(n, float3(0, 0, 1)) + 1e-4);
         n = normalize(n + ax * (smoothstep(0.86, 1.0, fr) - smoothstep(0.16, 0.0, fr)) * 0.22 * front);
-        c = shadeSkin(i.wp, n, ng, v, alb, float3(1.0, 0.45, 0.38), 0.44, 0.8, f, B, sm, gobo, env, i.pos.xy, 1);
+        s = {alb, float3(1.0, 0.45, 0.38), 0.44, 0.8, 1};
         break;
     }
     case 3: {
         float t = i.uv.y;
         float3 alb = mix(srgb2lin(float3(0.87, 0.60, 0.57)), srgb2lin(float3(0.80, 0.70, 0.64)), smoothstep(0.1, 0.8, t));
-        c = shadeSkin(i.wp, n, ng, v, alb, float3(1.0, 0.6, 0.5), 0.32, 1.0, f, B, sm, gobo, env, i.pos.xy, 1);
+        s = {alb, float3(1.0, 0.6, 0.5), 0.32, 1.0, 1};
         break;
     }
     case 4: { // red orbital ring with tiny papillae
@@ -753,7 +758,7 @@ fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]
                       0.55 * float3(vnoise3(p * 46 + float3(0.4, 0, 0)) - gr, vnoise3(p * 46 + float3(0, 0.4, 0)) - gr,
                                  vnoise3(p * 46 + float3(0, 0, 0.4)) - gr) +
                       0.25 * float3(g2 - 0.5));
-        c = shadeSkin(i.wp, n, ng, v, alb, float3(1.0, 0.42, 0.38), 0.50, 0.6, f, B, sm, gobo, env, i.pos.xy, 0.9);
+        s = {alb, float3(1.0, 0.42, 0.38), 0.50, 0.6, 0.9};
         break;
     }
     case 5: { // dark glossy eye: refracted iris under a wet cornea
@@ -768,14 +773,14 @@ fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]
         float3 alb = mix(iris * (0.7 + 0.6 * vnoise2(float2(atan2(i.uv.y, i.uv.x) * 14, r * 6))), pupil, pup);
         float g = goboAt(i.wp, f, gobo) * f.misc.x, sh = sunShadow(i.wp, ng, f, sm, i.pos.xy, 0.0012, 0.0008);
         float3 l = f.sunDir.xyz;
-        c = alb * (f.sunCol.rgb * g * sh * saturate(dot(n, l)) / M_PI_F + shIrr(f.sh, n) * f.misc.y);
+        float3 c = alb * (f.sunCol.rgb * g * sh * saturate(dot(n, l)) / M_PI_F + shIrr(f.sh, n) * f.misc.y);
         float nv = saturate(dot(n, v)), F = 0.026 + 0.974 * pow(1 - nv, 5.0);
         float3 R = reflect(-v, n);
         float ringOcc = smoothstep(1.02, 0.80, r);
         c += envL(env, R, 1.0) * f.misc.y * F * 1.25 * ringOcc;
         float3 h = normalize(l + v);
         c += f.sunCol.rgb * g * sh * ggx(saturate(dot(n, h)), 0.0075) * 0.020 * 0.25;
-        break;
+        return emit(c, vis, i.wp, f);
     }
     case 6: { // eyelids close from below and above
         float b = i.side > 0 ? B.lids.x : B.lids.y;
@@ -788,15 +793,17 @@ fragment BirdFrag solidFS(SolidOut i [[stage_in]], constant Bird& B [[buffer(1)]
         float e = min(abs(q.y - lo), abs(q.y - hi));
         alb = mix(srgb2lin(float3(0.86, 0.36, 0.36)), alb, smoothstep(0.02, 0.14, e));
         alb *= 0.94 + 0.05 * sin(q.y * 34 + 1.5 * sin(q.x * 9)) + 0.05 * vnoise2(q * 22);
-        c = shadeSkin(i.wp, n, ng, v, alb, float3(0.8, 0.5, 0.45), 0.55, 0.5, f, B, sm, gobo, env, i.pos.xy, 0.9);
+        s = {alb, float3(0.8, 0.5, 0.45), 0.55, 0.5, 0.9};
         break;
     }
     default: {
-        float3 alb = srgb2lin(float3(0.62, 0.22, 0.22));
-        c = shadeSkin(i.wp, n, ng, v, alb, float3(1, 0.4, 0.4), 0.45, 0.6, f, B, sm, gobo, env, i.pos.xy, 0.30);
+        s = {srgb2lin(float3(0.62, 0.22, 0.22)), float3(1, 0.4, 0.4), 0.45, 0.6, 0.30};
         break;
     }
     }
+    // One call for all materials: the compiler inlines it, and with a copy in every case this function was too big for the GPU compiler
+    // of the M3, M4 and M5. It crashed with "Failed to encode", and the screen stayed black.
+    float3 c = shadeSkin(i.wp, n, ng, v, s.alb, s.sss, s.rough, s.specK, f, B, sm, gobo, env, i.pos.xy, s.ao);
     return emit(c, vis, i.wp, f);
 }
 
