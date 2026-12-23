@@ -28,6 +28,11 @@ jobs:
           sw_vers
           swift --version
           xcrun --show-sdk-version
+      # the screen saver compiles them on the user's machine, so the build itself does not notice a problem
+      - name: Compile the shaders for every Apple GPU
+        run: |
+          xcrun --find metal-tt > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+          ./build.sh shaders
       - name: Build the screen saver and the preview app
         run: ./build.sh
       - name: Check the signatures

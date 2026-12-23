@@ -1,0 +1,29 @@
+{
+  "pipelines": {
+    "render_pipelines": [
+      {"vertex_function": "solidVS", "fragment_function": "solidFS", "raster_sample_count": 4, "alpha_to_coverage_enabled": false, "alpha_to_one_enabled": false, "depth_attachment_pixel_format": "Depth32Float", "color_attachments": [{"pixel_format": "RGBA16Float"}, {"pixel_format": "RG16Float"}]},
+      {"vertex_function": "contourVS", "fragment_function": "contourFS", "raster_sample_count": 4, "alpha_to_coverage_enabled": true, "alpha_to_one_enabled": true, "depth_attachment_pixel_format": "Depth32Float", "color_attachments": [{"pixel_format": "RGBA16Float"}, {"pixel_format": "RG16Float"}]},
+      {"vertex_function": "quillVS", "fragment_function": "quillFS", "raster_sample_count": 4, "alpha_to_coverage_enabled": true, "alpha_to_one_enabled": true, "depth_attachment_pixel_format": "Depth32Float", "color_attachments": [{"pixel_format": "RGBA16Float"}, {"pixel_format": "RG16Float"}]},
+      {"vertex_function": "solidShadowVS", "depth_attachment_pixel_format": "Depth32Float"},
+      {"vertex_function": "quillShadowVS", "fragment_function": "quillShadowFS", "depth_attachment_pixel_format": "Depth32Float"},
+      {"vertex_function": "fullVS", "fragment_function": "plateFS", "color_attachments": [{"pixel_format": "RGBA16Float"}]},
+      {"vertex_function": "fullVS", "fragment_function": "shaftFS", "color_attachments": [{"pixel_format": "RG11B10Float"}]},
+      {"vertex_function": "fullVS", "fragment_function": "downFS", "color_attachments": [{"pixel_format": "RGBA16Float"}]},
+      {"vertex_function": "fullVS", "fragment_function": "dofFS", "color_attachments": [{"pixel_format": "RGBA16Float"}]},
+      {"vertex_function": "fullVS", "fragment_function": "compFS", "color_attachments": [{"pixel_format": "RG11B10Float"}]},
+      {"vertex_function": "fullVS", "fragment_function": "bloomDownFS", "color_attachments": [{"pixel_format": "RG11B10Float"}]},
+      {"vertex_function": "fullVS", "fragment_function": "bloomUpFS", "color_attachments": [{"pixel_format": "RG11B10Float", "blending_enabled": true, "source_rgb_blend_factor": "One", "destination_rgb_blend_factor": "One", "source_alpha_blend_factor": "Zero", "destination_alpha_blend_factor": "One"}]},
+      {"vertex_function": "fullVS", "fragment_function": "finalFS", "color_attachments": [{"pixel_format": "BGR10A2Unorm"}]},
+      {"vertex_function": "leafVS", "fragment_function": "leafFS", "color_attachments": [{"pixel_format": "RGBA16Float"}]},
+      {"vertex_function": "moteVS", "fragment_function": "moteFS", "color_attachments": [{"pixel_format": "RG11B10Float", "blending_enabled": true, "source_rgb_blend_factor": "One", "destination_rgb_blend_factor": "One", "source_alpha_blend_factor": "Zero", "destination_alpha_blend_factor": "One"}]},
+      {"vertex_function": "dropVS", "fragment_function": "dropFS", "color_attachments": [{"pixel_format": "RGBA16Float"}]}
+    ],
+    "compute_pipelines": [
+      {"compute_function": "makeFeather"},
+      {"compute_function": "cullFeathers"},
+      {"compute_function": "copyEnv"},
+      {"compute_function": "waveKS"},
+      {"compute_function": "waveNormalKS"}
+    ]
+  }
+}

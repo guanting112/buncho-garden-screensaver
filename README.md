@@ -126,6 +126,7 @@ Measured on an M2 Pro with a 16-core GPU:
 ./build.sh snapshot     # renders pictures without a window
 ./build.sh hosttest     # loads the .saver the way the system does, reports frame rate and memory
 ./build.sh lint         # layout, common mistakes and compiler warnings (needs SwiftLint)
+./build.sh shaders      # compiles the shaders for every Apple GPU (needs the Metal Toolchain of Xcode)
 
 # a picture of the silver bird drinking (act0 = white, act1 = silver, act2 = sakura, act3 = cream)
 ./build/snapshot --shot water --t 10 --act1 drink --out /tmp/water.png
@@ -140,7 +141,9 @@ Measured on an M2 Pro with a 16-core GPU:
 ./build/hosttest build/BunchoGarden.saver --size 960x540 --cycles 4 --pile
 ```
 
-GitHub Actions lints and builds every change of the code on `main` and attaches the screen saver and the preview app to the run (see `.github/workflows`). A tag such as `v1.0` also publishes them as a release; it has to match the version in `Support/*.plist`.
+The shaders are compiled on the user's machine, and a shader that works on one chip can fail on another. So run `./build.sh shaders` after changing them; a new shader function also has to be added to `Support/pipelines.mtlp-json`.
+
+GitHub Actions lints and builds every change of the code on `main`, compiles the shaders for every Apple GPU and attaches the screen saver and the preview app to the run (see `.github/workflows`). A tag such as `v1.0` also publishes them as a release; it has to match the version in `Support/*.plist`.
 
 The finished gardens are in `Assets/`. They only have to be rendered again after changing a scene, which takes 10 to 20 minutes per garden on an M2 Pro:
 
